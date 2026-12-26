@@ -92,8 +92,9 @@ up like other HUD changes, and is skipped under **Never overwrite game files**.
 under **Advanced settings**, and it has not been tried across game patches. Unticked, a preset keeps its stored
 layouts without applying them.
 
-- **Layouts 1-4:** ticking one stores what it holds now; unticking drops it. Loading the preset overwrites the
-  ticked layouts with the stored copies. **Store current HUD layouts** updates the ticked ones.
+- **Layouts 1-4:** ticking one for the first time stores what it holds now. Unticking keeps that copy, and ticking
+  it again uses it as it was. Loading the preset overwrites the ticked layouts with the stored copies. **Store
+  current HUD layouts** replaces the copies of the ticked ones, after asking.
 - Job presets apply it too, so HUD edits made since you stored a layout are replaced on a job change.
 - Before any HUD change, all four layouts, the one on screen and a copy of `ADDON.DAT` are backed up.
   **Restore** and **Undo load** put the layouts back.

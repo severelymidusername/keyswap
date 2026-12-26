@@ -6,7 +6,11 @@ using System.Text.Json.Serialization;
 namespace KeySwap.Core;
 
 /// <summary>One stored HUD layout: the game's raw records as hex.</summary>
-public sealed record HudSlot(int Slot, string Data, string GameVersion);
+public sealed record HudSlot(int Slot, string Data, string GameVersion)
+{
+    /// <summary>Unticked: the stored copy is kept, but loading does not use it.</summary>
+    public bool Excluded { get; init; }
+}
 
 /// <summary>
 /// On a preset: the layouts to overwrite and the one to switch to. On a backup: all four as they
@@ -73,7 +77,7 @@ public static class Hud
         var stale = 0;
         foreach (var layout in settings.Enabled ? settings.Layouts : new List<HudSlot>())
         {
-            if (layout.Slot is < 0 or >= Slots) continue;
+            if (layout.Excluded || layout.Slot is < 0 or >= Slots) continue;
             if (layout.GameVersion != gameVersion)
             {
                 stale++;

@@ -28,7 +28,8 @@ internal sealed class HudSection
 
     /// <summary>Room the section needs, so the card can be drawn around it.</summary>
     public float Height(PresetInfo preset)
-        => (TextRow * (3 + (ShowsNeverSave(preset) ? 1 : 0) + (preset.HudStale ? 1 : 0)))
+        => (TextRow * (3 + (Kept(preset) == null ? 0 : 1) + (ShowsNeverSave(preset) ? 1 : 0)
+                       + (preset.HudStale ? 1 : 0)))
            + (ImGui.GetFrameHeightWithSpacing() * 4);
 
     public void Draw(PresetInfo preset, Vector2 top)
@@ -90,7 +91,7 @@ internal sealed class HudSection
         for (var slot = 0; slot < Hud.Slots; slot++)
         {
             ImGui.SameLine(0, 14 * S);
-            var ticked = preset.Hud?.Layouts.Any(l => l.Slot == slot) == true;
+            var ticked = preset.Hud?.Layouts.Any(l => l.Slot == slot && !l.Excluded) == true;
             if (Widgets.Checkbox($"{slot + 1}##hud", ref ticked))
             {
                 var (index, include) = (slot, ticked);
@@ -100,15 +101,20 @@ internal sealed class HudSection
 
         y += ImGui.GetFrameHeightWithSpacing();
         ImGui.SetCursorScreenPos(new Vector2(left, y));
-        ImGui.BeginDisabled(preset.Hud == null || preset.Hud.Layouts.Count == 0);
+        var stored = Numbers(preset, excluded: false);
+        ImGui.BeginDisabled(stored == null);
         if (ImGui.Button("Store current HUD layouts"))
-            run(() => service.StoreHud(name));
+            ImGui.OpenPopup("store?");
         ImGui.EndDisabled();
+        Widgets.Confirm("store?", $"Overwrite the stored copy of HUD layout {stored}?", "Overwrite",
+                        () => run(() => service.StoreHud(name)));
 
         y += ImGui.GetFrameHeightWithSpacing();
         // Two lines, so that it fits the narrowest window.
         Line(left, ref y, "Stores where your HUD elements are now and", Theme.Muted);
         Line(left, ref y, "puts them there when this preset loads.", Theme.Muted);
+        if (Kept(preset) is { } kept)
+            Line(left, ref y, $"Unticked, copy still kept: {kept}", Theme.Muted);
         if (preset.HudStale)
             Line(left, ref y, "Stored before a patch. Store again to apply.", Theme.Caution);
         if (ShowsNeverSave(preset))
@@ -116,6 +122,15 @@ internal sealed class HudSection
     }
 
     private bool ShowsNeverSave(PresetInfo preset) => preset.Hud?.Applies == true && neverSave();
+
+    /// <summary>The layout numbers stored but unticked, or null if there are none.</summary>
+    private static string? Kept(PresetInfo preset) => Numbers(preset, excluded: true);
+
+    private static string? Numbers(PresetInfo preset, bool excluded)
+    {
+        var numbers = preset.Hud?.Layouts.Where(l => l.Excluded == excluded).Select(l => l.Slot + 1).ToList();
+        return numbers is { Count: > 0 } ? string.Join(", ", numbers) : null;
+    }
 
     private static string SwitchName(int slot) => $"HUD {slot + 1}";
 

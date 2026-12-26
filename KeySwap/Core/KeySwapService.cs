@@ -168,12 +168,15 @@ public sealed class KeySwapService
     });
 
     /// <summary>
-    /// Ticking a layout stores what it holds now; unticking drops it from the preset.
+    /// Ticking a layout for the first time stores what it holds now. Unticking keeps that copy, and ticking
+    /// again uses it as it was; only <see cref="StoreHud"/> replaces it.
     /// </summary>
     public Outcome SetHudSlot(string name, int slot, bool include) => EditHud(name, include, settings =>
     {
-        settings.Layouts.RemoveAll(l => l.Slot == slot);
-        if (include)
+        var at = settings.Layouts.FindIndex(l => l.Slot == slot);
+        if (at >= 0)
+            settings.Layouts[at] = settings.Layouts[at] with { Excluded = !include };
+        else if (include)
             settings.Layouts.Add(Hud.Capture(hud!, slot, game.GameVersion));
         settings.Layouts.Sort((a, b) => a.Slot - b.Slot);
         return new Outcome(true, $"Updated preset \"{name}\".", true);
@@ -182,8 +185,10 @@ public sealed class KeySwapService
     /// <summary>Replaces the stored copy of every ticked layout with what the game holds now.</summary>
     public Outcome StoreHud(string name) => EditHud(name, true, settings =>
     {
-        if (settings.Layouts.Count == 0) return new Outcome(false, "Tick a HUD layout first.");
-        settings.Layouts = settings.Layouts.Select(l => Hud.Capture(hud!, l.Slot, game.GameVersion)).ToList();
+        if (settings.Layouts.All(l => l.Excluded)) return new Outcome(false, "Tick a HUD layout first.");
+        settings.Layouts = settings.Layouts
+            .Select(l => l.Excluded ? l : Hud.Capture(hud!, l.Slot, game.GameVersion))
+            .ToList();
         return new Outcome(true, $"Stored the current HUD layouts in \"{name}\".");
     });
 
@@ -307,7 +312,7 @@ public sealed class KeySwapService
                 {
                     Hud = set.Hud,
                     HudDiffers = !neverSave() && plan?.Changes == true,
-                    HudStale = set.Hud?.Layouts.Any(l => l.GameVersion != game.GameVersion) == true,
+                    HudStale = set.Hud?.Layouts.Any(l => !l.Excluded && l.GameVersion != game.GameVersion) == true,
                 });
             }
             catch (Exception)

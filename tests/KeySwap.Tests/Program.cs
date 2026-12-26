@@ -263,7 +263,22 @@ try
         service.SetHudSlot("a", 0, false);
         service.SetHudSlot("a", 2, false);
         service.SetHudEnabled("a", false);
-        Check(store.LoadPreset("a").Hud == null, "unticking everything removes the settings");
+        Check(store.LoadPreset("a").Hud!.Layouts is { Count: 2 } kept && kept.All(l => l.Excluded)
+              && !service.StoreHud("a").Ok, "unticking everything keeps the stored copies");
+        var copy = store.LoadPreset("a").Hud!.Layouts[0].Data;
+        hud.Fill(0, 55);
+        service.SetHudEnabled("a", true);
+        var onScreen = hud.Snapshot();
+        Check(service.LoadPreset("a").Ok && hud.Snapshot() == onScreen, "unticked layouts are not applied");
+        service.SetHudSlot("a", 0, true);
+        Check(store.LoadPreset("a").Hud!.Layouts[0] is { Excluded: false } back && back.Data == copy,
+              "ticking again brings back the same copy");
+        service.SetHudSlot("a", 2, true);
+        service.SetHudSlot("a", 2, false);
+        var unticked = store.LoadPreset("a").Hud!.Layouts[1].Data;
+        hud.Fill(2, 66);
+        Check(service.StoreHud("a").Ok && store.LoadPreset("a").Hud!.Layouts[1].Data == unticked
+              && store.LoadPreset("a").Hud!.Layouts[0].Data != copy, "storing replaces only ticked copies");
 
         service.SetHudSlot("a", 0, true);
         service.SetHudEnabled("a", true);
