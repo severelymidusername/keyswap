@@ -15,6 +15,17 @@ risk. It is a third-party plugin, and a game patch can stop it saving until it i
 
 2. Open `/xlplugins`, search for **KeySwap** and install it.
 
+### Alternative: all my plugins
+
+Add this address instead to get all my public plugins, KeySwap included, from one place
+([severelymidusername/plugins](https://github.com/severelymidusername/plugins)):
+
+```
+https://raw.githubusercontent.com/severelymidusername/plugins/main/pluginmaster.json
+```
+
+Use one address or the other, not both.
+
 ## Commands
 
 | Command | Effect |
