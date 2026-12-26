@@ -57,7 +57,8 @@ public sealed class Plugin : IDalamudPlugin
         IPage[] pages =
         {
             new PresetsPage(widgets, data, service, Run,
-                            new HudSection(data, service, Run, () => config.NeverOverwriteGameFiles)),
+                            new HudSection(data, service, Run, () => config.NeverOverwriteGameFiles),
+                            () => config.AlwaysAllowLoad),
             new AutomationPage(widgets, data, config, new Jobs(Data, Textures), SaveConfig),
             new BackupsPage(widgets, data, service, store, Run),
             new SettingsPage(config, SaveConfig),

@@ -15,12 +15,14 @@ internal sealed class PresetsPage : IPage
     private readonly KeySwapService service;
     private readonly Action<Func<Outcome>> run;
     private readonly HudSection hud;
+    private readonly Func<bool> alwaysAllowLoad;
     private readonly HashSet<string> expanded = new();
     private string newName = string.Empty;
 
     public PresetsPage(Widgets widgets, WindowData data, KeySwapService service, Action<Func<Outcome>> run,
-                       HudSection hud)
+                       HudSection hud, Func<bool> alwaysAllowLoad)
     {
+        this.alwaysAllowLoad = alwaysAllowLoad;
         this.hud = hud;
         this.widgets = widgets;
         this.data = data;
@@ -109,7 +111,7 @@ internal sealed class PresetsPage : IPage
         }
 
         ImGui.SetCursorScreenPos(actions);
-        ImGui.BeginDisabled(!preset.Readable || preset.Active);
+        ImGui.BeginDisabled(!preset.Readable || (preset.Active && !alwaysAllowLoad()));
         if (Widgets.AccentButton("Load", new Vector2(load, icon)))
             run(() => service.LoadPreset(name));
         ImGui.EndDisabled();

@@ -17,6 +17,9 @@ public sealed class Configuration : IPluginConfiguration
 
     public int BackupsToKeep { get; set; } = 5;
 
+    /// <summary>Leaves the Load button usable on a preset that is already active.</summary>
+    public bool AlwaysAllowLoad { get; set; }
+
     public bool HideUndoButton { get; set; }
 
     public bool HideChatMessages { get; set; }

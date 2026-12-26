@@ -45,6 +45,13 @@ internal sealed class SettingsPage : IPage
 
         ImGui.Spacing();
         Widgets.Heading("Window and chat");
+        var allowLoad = config.AlwaysAllowLoad;
+        if (Widgets.Checkbox("Keep \"Load\" clickable on the active preset", ref allowLoad))
+        {
+            config.AlwaysAllowLoad = allowLoad;
+            save();
+        }
+
         var hideUndo = config.HideUndoButton;
         if (Widgets.Checkbox("Always hide the \"Undo load\" button", ref hideUndo))
         {
