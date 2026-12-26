@@ -1,0 +1,28 @@
+using System.Collections.Generic;
+using Dalamud.Configuration;
+
+namespace KeySwap;
+
+public sealed class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+
+    /// <summary>Set once the user accepts that loading overwrites KEYBIND.DAT.</summary>
+    public bool OverwriteAccepted { get; set; }
+
+    public bool ShowCraftersAndGatherers { get; set; }
+
+    public bool DeleteOldBackups { get; set; }
+
+    public int BackupsToKeep { get; set; } = 5;
+
+    public bool HideUndoButton { get; set; }
+
+    public bool HideChatMessages { get; set; }
+
+    /// <summary>Character id to the preset that character last used.</summary>
+    public Dictionary<ulong, string> CurrentPresets { get; set; } = new();
+
+    /// <summary>Job id to the preset loaded when the player switches to that job.</summary>
+    public Dictionary<uint, string> JobPresets { get; set; } = new();
+}

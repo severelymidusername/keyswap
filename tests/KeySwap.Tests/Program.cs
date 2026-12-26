@@ -1,0 +1,423 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using KeySwap.Core;
+
+var failures = 0;
+var root = Path.Combine(Path.GetTempPath(), "keyswap-tests-" + Guid.NewGuid().ToString("N"));
+
+void Check(bool ok, string what)
+{
+    Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {what}");
+    if (!ok) failures++;
+}
+
+byte[] Seeded(int seed)
+{
+    var fake = new FakeGame();
+    fake.Fill(seed);
+    return fake.Read(0);
+}
+
+(FakeGame, PresetStore, KeySwapService) Setup(string name)
+{
+    var game = new FakeGame();
+    var store = new PresetStore(Path.Combine(root, name));
+    return (game, store, new KeySwapService(game, store));
+}
+
+try
+{
+    {
+        var (game, store, service) = Setup("roundtrip");
+        game.Fill(1);
+        var original = game.Snapshot();
+        Check(service.SavePreset("raid", false).Ok, "a preset saves");
+        game.Fill(2);
+        var other = game.Snapshot();
+        var loaded = service.LoadPreset("raid");
+        Check(loaded.Ok && game.Snapshot() == original, "loading restores every bind, mirrored ids included");
+        Check(game.Saves == 1, "a successful load saves once");
+        Check(store.ListBackups().Count == 1, "a load makes one backup");
+        Check(service.RestoreLatest().Ok && game.Snapshot() == other, "restore brings back the previous binds");
+        Check(service.LoadPreset("raid").Ok && service.LoadPreset("raid").Message.Contains("already active"),
+              "loading the active preset changes nothing");
+    }
+
+    {
+        var (game, store, service) = Setup("dat");
+        game.KeybindFilePath = Path.Combine(root, "KEYBIND.DAT");
+        File.WriteAllText(game.KeybindFilePath, "old file");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        service.LoadPreset("a");
+        var copies = Directory.GetFiles(store.BackupDir, "*.KEYBIND.DAT");
+        Check(copies.Length == 1 && File.ReadAllText(copies[0]) == "old file", "KEYBIND.DAT is copied before a load");
+    }
+
+    {
+        var (game, store, service) = Setup("nobackup");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        var before = game.Snapshot();
+        Directory.Delete(store.BackupDir, true);
+        File.WriteAllText(store.BackupDir, "blocks the folder");
+        Check(!service.LoadPreset("a").Ok && game.Snapshot() == before && game.Saves == 0,
+              "if the backup fails, nothing is changed");
+    }
+
+    {
+        var (game, _, service) = Setup("window");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        game.IsKeybindWindowOpen = true;
+        var before = game.Snapshot();
+        Check(!service.LoadPreset("a").Ok && game.Snapshot() == before, "loading is refused while the Keybind window is open");
+    }
+
+    {
+        var (game, _, service) = Setup("rollback");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        var before = game.Snapshot();
+        game.ThrowOnceAtId = 200;
+        Check(!service.LoadPreset("a").Ok && game.Snapshot() == before && game.Saves == 0,
+              "a failure part way through is rolled back and not saved");
+    }
+
+    {
+        var (game, _, service) = Setup("unsaved");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        game.SaveWorks = false;
+        var result = service.LoadPreset("a");
+        Check(!result.Ok && result.Message.Contains("NOT saved"), "a failed disk save is reported");
+    }
+
+    {
+        var (game, store, service) = Setup("renumber");
+        game.Fill(1);
+        service.SavePreset("a", false);
+        var expected = game.Read(100);
+        game.Shift = 1; // a patch renumbers: the action once at 100 is now at 101
+        game.Fill(7);
+        var target = KeybindApplier.Resolve(store.LoadPreset("a"), game, out var skipped);
+        Check(target[101].SequenceEqual(expected) && skipped == 1, "binds follow action names when ids move");
+    }
+
+    {
+        var (game, store, service) = Setup("files");
+        service.SavePreset("a", false);
+        Check(!service.SavePreset("a", false).Ok, "saving does not silently overwrite");
+        game.Fill(3);
+        Check(service.SavePreset("a", true).Ok, "explicit overwrite works");
+        service.DeletePreset("a");
+        var kept = Directory.GetFiles(Path.Combine(store.BackupDir, "presets"));
+        Check(store.ListPresets().Count == 0 && kept.Length == 2, "overwritten and deleted presets are kept");
+        foreach (var bad in new[] { "", "..", "a/b", "..\\x", "restore", "CON", "x.", " y" })
+            Check(PresetStore.CheckName(bad) != null, $"name rejected: '{bad}'");
+        Check(!service.LoadPreset("..\\..\\x").Ok && !service.LoadPreset("missing").Ok, "bad or missing names do not load");
+    }
+
+    {
+        var (game, store, service) = Setup("corrupt");
+        service.SavePreset("a", false);
+        var path = Path.Combine(root, "corrupt", "presets", "a.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"Data\": \"", "\"Data\": \"FF"));
+        game.Fill(5);
+        var before = game.Snapshot();
+        Check(!service.LoadPreset("a").Ok && game.Snapshot() == before && store.ListBackups().Count == 0,
+              "a damaged preset changes nothing");
+    }
+
+    {
+        var (game, store, service) = Setup("overview");
+        game.Fill(1);
+        service.SavePreset("one", false);
+        game.Fill(2);
+        service.SavePreset("two", false);
+        File.WriteAllText(Path.Combine(root, "overview", "presets", "broken.json"), "{");
+        var presets = service.DescribePresets().ToDictionary(p => p.Name);
+        Check(presets["two"].Active && !presets["one"].Active && presets["one"].Differences > 0, "the active preset is identified");
+        Check(!presets["broken"].Readable, "an unreadable preset is flagged, not thrown");
+        service.LoadPreset("one");
+        var backups = service.DescribeBackups(10);
+        Check(backups.Count == 1 && backups[0] is { ThisCharacter: true, Readable: true }, "backups are described");
+    }
+
+    {
+        var (game, store, service) = Setup("movement");
+        service.SavePreset("a", false);
+        game.Movement = MovementType.Legacy;
+        service.LoadPreset("a");
+        Check(game.Movement == MovementType.Legacy, "a preset without the setting leaves movement alone");
+
+        Check(service.SetMovement("a", MovementType.Standard).Ok, "the movement setting can be set on a preset");
+        var info = service.DescribePresets().Single();
+        Check(info is { Active: false, Differences: 0, MovementDiffers: true }, "a movement difference means not active");
+        var loaded = service.LoadPreset("a");
+        Check(loaded.Ok && game.Movement == MovementType.Standard && game.Saves == 0,
+              "movement applies even when binds match, without saving binds");
+        Check(service.RestoreLatest().Ok && game.Movement == MovementType.Legacy, "restore puts the movement type back");
+
+        game.Fill(4);
+        service.SavePreset("a", true);
+        Check(store.LoadPreset("a").Movement == MovementType.Standard, "overwriting binds keeps the advanced setting");
+        Check(File.ReadAllText(Path.Combine(root, "movement", "presets", "a.json")).Contains("\"Standard\""),
+              "the setting is stored by name");
+
+        game.Fill(9);
+        game.Movement = MovementType.Standard;
+        var backupsBefore = store.ListBackups().Count;
+        service.LoadPreset("a");
+        var newest = store.LoadBackup(store.ListBackups()[0]);
+        Check(store.ListBackups().Count == backupsBefore + 1 && newest.Movement == null,
+              "a load that leaves movement unchanged does not record it");
+
+        game.Movement = MovementType.Legacy;
+        game.MovementWorks = false;
+        var failed = service.LoadPreset("a");
+        Check(!failed.Ok && failed.Message.Contains("could NOT"), "a failed movement change is reported");
+
+        service.SetMovement("a", null);
+        Check(store.LoadPreset("a").Movement == null, "the setting can be turned off again");
+    }
+
+    {
+        var (game, _, service) = Setup("latewrite");
+        service.SavePreset("a", false);
+        game.Fill(5);
+        game.WriteDelay = 3;
+        var late = await service.LoadPreset("a").Settle(10, 1);
+        Check(late.Ok && late.Message.Contains("and saved"), "a save that lands late still counts");
+        game.Fill(6);
+        game.WriteDelay = -1;
+        var never = await service.LoadPreset("a").Settle(3, 1);
+        Check(!never.Ok && never.Message.Contains("not seen to change"), "a save that never lands is reported");
+    }
+
+    {
+        var (game, store, _) = Setup("notice");
+        var accepted = false;
+        var service = new KeySwapService(game, store, overwriteAccepted: () => accepted);
+        service.SavePreset("a", false);
+        game.Fill(5);
+        var before = game.Snapshot();
+        Check(!service.LoadPreset("a").Ok && game.Snapshot() == before && game.Saves == 0 && store.ListBackups().Count == 0,
+              "nothing is loaded before the notice is accepted");
+        accepted = true;
+        Check(service.LoadPreset("a").Ok, "loading works once it is accepted");
+    }
+
+    {
+        var rules = new Dictionary<uint, string> { [19] = "tank", [24] = "heal" };
+        var auto = new JobAutomation(rules);
+        Check(auto.Tick(19, true) == null, "the job at login does not load anything");
+        Check(auto.Tick(19, true) == null && auto.Tick(24, true) == "heal" && auto.Tick(24, true) == null,
+              "a job switch loads its preset once");
+        Check(auto.Tick(5, true) == null, "a job without a rule loads nothing");
+        Check(auto.Tick(19, false) == null && auto.Tick(19, false) == null && auto.Tick(19, true) == "tank",
+              "a switch waits until loading is possible");
+        Check(auto.Tick(24, false) == null && auto.Tick(5, true) == null, "a newer switch replaces a waiting one");
+        Check(auto.Tick(0, true) == null && auto.Tick(24, true) == null, "logging back in does not count as a switch");
+    }
+
+    {
+        var (game, store, service) = Setup("dedupe");
+        game.KeybindFilePath = Path.Combine(root, "dedupe.DAT");
+        game.Fill(1);
+        service.SavePreset("a", false);
+        game.Fill(2);
+        service.SavePreset("b", false);
+        for (var i = 0; i < 6; i++)
+        {
+            var name = i % 2 == 0 ? "a" : "b";
+            File.WriteAllText(game.KeybindFilePath, game.Snapshot());
+            Thread.Sleep(5);
+            service.LoadPreset(name);
+        }
+
+        Check(store.ListBackups().Count == 2 && Directory.GetFiles(store.BackupDir, "*.KEYBIND.DAT").Length == 2,
+              "switching back and forth keeps two backups, not six");
+        var newest = store.LoadBackup(store.ListBackups()[0]);
+        game.Fill(1);
+        Check(newest.Binds[100].Data == Convert.ToHexString(game.Read(100)), "the newest backup is the state before the last load");
+        var again = service.LoadPreset("a", true);
+        var repeat = service.LoadPreset("a", true);
+        Check(repeat is { Ok: true, Quiet: true }, "an automatic load of the active preset is silent");
+    }
+
+    {
+        var all = new[]
+        {
+            new Job(8, "Carpenter", "CRP", 101, false), new Job(25, "Black Mage", "BLM", 41, false),
+            new Job(1, "Gladiator", "GLA", 2, true), new Job(23, "Bard", "BRD", 31, false),
+            new Job(16, "Miner", "MIN", 201, false), new Job(20, "Monk", "MNK", 21, false),
+            new Job(19, "Paladin", "PLD", 1, false), new Job(24, "White Mage", "WHM", 11, false),
+        };
+        string Names(bool crafters) => string.Join(" ", Job.Selectable(all, crafters).Select(j => j.Abbreviation));
+        Check(Names(false) == "PLD WHM MNK BRD BLM", "jobs are ordered by role, without classes or crafters");
+        Check(Names(true) == "PLD WHM MNK BRD BLM CRP MIN", "crafters and gatherers go at the end when enabled");
+        Check(Job.Selectable(all, true).Select(j => j.Group).SequenceEqual(new[] { 0, 1, 2, 3, 4, 5, 6 }),
+              "each role is its own group");
+    }
+
+    {
+        var (game, store, _) = Setup("prune");
+        game.KeybindFilePath = Path.Combine(root, "prune.DAT");
+        int? limit = null;
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var service = new KeySwapService(game, store, () => now = now.AddSeconds(1), backupLimit: () => limit);
+        store.SaveBackup(KeybindApplier.Capture(game, now, characterId: 7));
+        void LoadNew(int seed)
+        {
+            game.Fill(seed);
+            service.SavePreset("p" + seed, false);
+            game.Fill(seed + 100);
+            File.WriteAllText(game.KeybindFilePath!, game.Snapshot());
+            service.LoadPreset("p" + seed);
+        }
+
+        for (var i = 1; i <= 8; i++) LoadNew(i);
+        Check(store.ListBackups().Count == 9, "nothing is deleted while the setting is off");
+        limit = 5;
+        LoadNew(9);
+        var left = store.ListBackups().Select(f => store.LoadBackup(f)).ToList();
+        Check(left.Count(b => b.CharacterId == 42) == 5, "only the newest five are kept");
+        Check(left.Count(b => b.CharacterId == 7) == 1, "another character's backups are left alone");
+        Check(Directory.GetFiles(store.BackupDir, "*.KEYBIND.DAT").Length == 5, "their KEYBIND.DAT copies go with them");
+        Check(left[0].Binds[0].Data == Convert.ToHexString(Seeded(109)), "the newest backup survives");
+    }
+
+    {
+        var (game, store, service) = Setup("swap");
+        var before = game.Snapshot();
+        Check(service.SwapMovement() is { Ok: true, Quiet: true } && game.Movement == MovementType.Legacy,
+              "the swap button switches Standard to Legacy");
+        Check(service.SwapMovement().Ok && game.Movement == MovementType.Standard, "and back again");
+        Check(game.Snapshot() == before && game.Saves == 0 && store.ListBackups().Count == 0, "swapping touches no keybinds");
+        game.MovementWorks = false;
+        Check(!service.SwapMovement().Ok, "a failed swap is reported");
+    }
+
+    {
+        var (game, _, service) = Setup("modified");
+        PresetInfo Info(string name) => service.DescribePresets().Single(p => p.Name == name);
+        game.Fill(1);
+        service.SavePreset("a", false);
+        game.Fill(2);
+        service.SavePreset("b", false);
+        service.LoadPreset("a");
+        Check(Info("a") is { Active: true, Modified: false }, "the loaded preset is marked active");
+        game.Fill(3);
+        Check(Info("a") is { Active: false, Modified: true } && !Info("b").Modified, "changing binds marks only it as modified");
+        service.SavePreset("a", true);
+        Check(Info("a") is { Active: true, Modified: false }, "overwriting it makes it active again");
+        service.LoadPreset("b");
+        game.Fill(3);
+        Check(Info("a") is { Active: true } && !Info("b").Modified, "matching another preset moves the marker");
+        game.Fill(4);
+        Check(Info("a").Modified, "and later changes are counted against that one");
+        service.RestoreLatest();
+        game.Fill(9);
+        service.LoadPreset("a");
+        service.RestoreLatest();
+        Check(service.DescribePresets().All(p => !p.Modified), "restoring a backup marks nothing as modified");
+    }
+
+    {
+        var (game, store, service) = Setup("undo");
+        game.Fill(1);
+        service.SavePreset("a", false);
+        game.Fill(2);
+        var before = game.Snapshot();
+        Check(!service.CanUndoLoad, "nothing to undo before a load");
+        service.LoadPreset("a");
+        Check(service.CanUndoLoad, "undo is offered after a load");
+        service.LoadPreset("a");
+        Check(service.CanUndoLoad, "loading the active preset keeps the earlier undo");
+        game.IsKeybindWindowOpen = true;
+        Check(!service.CanUndoLoad, "undo is hidden while it would be refused");
+        game.IsKeybindWindowOpen = false;
+        Check(service.UndoLoad().Ok && game.Snapshot() == before, "undo puts the earlier binds back");
+        Check(!service.CanUndoLoad && !service.UndoLoad().Ok, "undo is offered once");
+
+        service.LoadPreset("a");
+        KeybindApplier.Apply(KeybindApplier.Resolve(store.LoadBackup(store.ListBackups()[0]), game, out _), game);
+        Check(!service.CanUndoLoad, "undo is hidden once the earlier binds are already back");
+    }
+}
+finally
+{
+    if (Directory.Exists(root)) Directory.Delete(root, true);
+}
+
+Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} checks FAILED.");
+return failures == 0 ? 0 : 1;
+
+internal sealed class FakeGame : IGameKeybinds
+{
+    private readonly byte[][] binds = Enumerable.Range(0, 679).Select(_ => new byte[11]).ToArray();
+
+    public int Shift { get; set; }
+    public int Saves { get; private set; }
+    public bool SaveWorks { get; set; } = true;
+    public int ThrowOnceAtId { get; set; } = -1;
+
+    public string? Unavailable => null;
+    public bool IsKeybindWindowOpen { get; set; }
+    public ulong CharacterId => 42;
+    public string GameVersion => "test";
+    public string? KeybindFilePath { get; set; }
+    public int Count => binds.Length;
+
+    public MovementType? Movement { get; set; } = MovementType.Standard;
+    public bool MovementWorks { get; set; } = true;
+
+    public bool TrySetMovement(MovementType type)
+    {
+        if (MovementWorks) Movement = type;
+        return MovementWorks;
+    }
+
+    public string? NameOf(int id) => id >= Shift ? $"ACTION_{id - Shift}" : $"NEW_{id}";
+
+    public byte[] Read(int id) => (byte[])binds[id].Clone();
+
+    public void Write(int id, byte[] data)
+    {
+        if (id == ThrowOnceAtId)
+        {
+            ThrowOnceAtId = -1;
+            throw new InvalidOperationException("simulated failure");
+        }
+
+        binds[id] = (byte[])data.Clone();
+        // Same side effect as the game's override.
+        if (id == 0x14C) binds[0x0C] = (byte[])data.Clone();
+        if (id == 0x14D) binds[0x0D] = (byte[])data.Clone();
+    }
+
+    /// <summary>How many checks fail before the file shows as written; -1 for never.</summary>
+    public int WriteDelay { get; set; }
+
+    public bool TrySave(out Func<bool>? written, out string detail)
+    {
+        var checks = 0;
+        var delay = WriteDelay;
+        written = SaveWorks ? () => delay >= 0 && checks++ >= delay : null;
+        detail = SaveWorks ? string.Empty : "simulated";
+        if (SaveWorks) Saves++;
+        return SaveWorks;
+    }
+
+    public void Fill(int seed)
+    {
+        var random = new Random(seed);
+        foreach (var bind in binds) random.NextBytes(bind);
+    }
+
+    public string Snapshot() => string.Concat(binds.Select(Convert.ToHexString));
+}

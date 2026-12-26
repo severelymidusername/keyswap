@@ -1,0 +1,102 @@
+# KeySwap
+
+Saves your FFXIV keybinds as named presets and loads them without restarting the game.
+
+**KeySwap overwrites your keybind file (`KEYBIND.DAT`).** It backs up before every load, but use it at your own
+risk. It is a third-party plugin, and a game patch can stop it saving until it is updated.
+
+## Install
+
+1. In game, open `/xlsettings` > **Experimental** > **Custom Plugin Repositories**, add this address and save:
+
+   ```
+   https://raw.githubusercontent.com/severelymidusername/keyswap/main/pluginmaster.json
+   ```
+
+2. Open `/xlplugins`, search for **KeySwap** and install it.
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `/keyswap` | Open the window |
+| `/keyswap save <name>` | Save the current binds |
+| `/keyswap <name>` or `/keyswap load <name>` | Load a preset |
+| `/keyswap restore` | Bring back the binds from before the last load (run again to flip back) |
+
+Close the game's Keybind window before loading.
+
+The first time you open KeySwap it warns that loading overwrites `KEYBIND.DAT`. Nothing can be loaded until
+you press **I understand**.
+
+## Chat messages
+
+Tick **Hide KeySwap's chat messages** under **Settings** to keep results out of chat, errors included. They
+still show in the window's message bar and in `/xllog`.
+
+## Undo load
+
+After a preset is loaded, an **Undo load** button appears at the bottom of the window. It does what
+`/keyswap restore` does for that load, and only shows while it would change something. It is forgotten when the
+plugin or game restarts; the backup stays on the **Backups** tab. Tick **Always hide the "Undo load" button**
+under **Settings** to never show it.
+
+## Card borders
+
+- **Green:** the preset matches your current binds (and its movement type, if it sets one).
+- **Orange:** the preset you last used on this character, changed since. The card says **Last loaded**. Overwrite it to keep the changes,
+  or load it to undo them.
+
+## Movement type button
+
+The **Movement** button, top right of the window, switches between Standard and Legacy. The dot under it names
+the one in use. It changes only that setting.
+
+## Advanced settings
+
+Each preset card has an **Advanced settings** arrow.
+
+- **Apply movement type:** when ticked, loading the preset also switches the game's movement setting to
+  **Standard** or **Legacy**, whichever is chosen for that preset. No other game setting is touched.
+  Unticked (the default), movement is left alone. If a load changed it, restoring that backup changes it back.
+
+## Automation
+
+On the **Automation** tab, link a job to a preset under **Job presets**. Switching to that job loads the preset,
+including its movement type. Links apply to all characters. Nothing happens at login, only on a switch.
+If the game's Keybind window is open, the preset loads once it is closed.
+
+The job list follows the game's own menu order. Crafters and gatherers are hidden unless you tick
+**Show Crafters & Gatherers in Automation Selection** on the **Settings** tab, which adds them at the end.
+Starting classes such as Gladiator are not listed.
+
+Repeated switching does not pile up backups: a recent identical backup is moved to the front instead.
+
+## Build
+
+```powershell
+dotnet run --project tests/KeySwap.Tests
+```
+
+```powershell
+dotnet build KeySwap/KeySwap.csproj -c Release
+```
+
+To try a local build, add the full path of `KeySwap\bin\Release\KeySwap.dll` under `/xlsettings` >
+**Experimental** > **Dev Plugin Locations**.
+
+## Files
+
+Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
+
+- `presets\`: your presets.
+- `backups\`: the binds from before every load, each with a copy of `KEYBIND.DAT`, plus overwritten
+  and deleted presets. Nothing here is removed automatically unless you tick
+  **Delete old backups, always keep N** on the **Settings** tab (off by default, N = 5). Then, after a load
+  makes a backup, that character's backups beyond the newest N are permanently deleted. Old preset copies
+  are never deleted.
+
+If something goes wrong beyond `/keyswap restore`, close the game and copy a `*.KEYBIND.DAT` backup over
+`KEYBIND.DAT` in the character's `FFXIV_CHR...` folder.
+
+After a game patch, saving to disk may stop working until the plugin is updated. See [RESEARCH.md](RESEARCH.md).

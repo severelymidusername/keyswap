@@ -1,0 +1,16 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.11.2.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Author>severelymidusername</Author>
+    <RepoUrl>https://github.com/severelymidusername/keyswap</RepoUrl>
+    <Name>KeySwap</Name>
+    <Punchline>Change keybinds on the fly!</Punchline>
+    <Description>Save and load keybind presets whenever, wherever! Also supports automation on job change.</Description>
+    <Tags>keybinds;hotkeys;presets</Tags>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Dalamud looks for a dev plugin's icon at images/icon.png next to the DLL. -->
+    <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
