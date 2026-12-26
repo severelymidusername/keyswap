@@ -21,4 +21,4 @@ public sealed record PresetInfo(
     public bool Modified { get; init; }
 }
 
-public sealed record BackupInfo(string File, DateTime? CreatedUtc, bool ThisCharacter, bool Readable, MovementType? Movement = null, bool Hud = false);
+public sealed record BackupInfo(string File, DateTime? CreatedUtc, bool ThisCharacter, bool Readable, MovementType? Movement = null, bool Hud = false, bool GameStart = false);

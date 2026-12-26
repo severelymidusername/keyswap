@@ -144,7 +144,8 @@ try
         Check(!presets["broken"].Readable, "an unreadable preset is flagged, not thrown");
         service.LoadPreset("one");
         var backups = service.DescribeBackups(10);
-        Check(backups.Count == 1 && backups[0] is { ThisCharacter: true, Readable: true }, "backups are described");
+        Check(backups.Count == 2 && backups[0] is { GameStart: true }
+              && backups[1] is { ThisCharacter: true, Readable: true, GameStart: false }, "backups are described");
     }
 
     {
@@ -342,6 +343,32 @@ try
         var later = hud.Snapshot();
         Check(service.UndoLoad().Ok && hud.CurrentSlot == 0 && hud.Snapshot() == later,
               "undoing a switch keeps HUD edits made since");
+    }
+
+    {
+        var game = new FakeGame();
+        var hud = new FakeHud();
+        var store = new PresetStore(Path.Combine(root, "startpoint"));
+        var service = new KeySwapService(game, store, hud: hud, backupLimit: () => 1, gameRun: "one");
+        var original = game.Read(5);
+        var file = PresetStore.StartPointFile(game.CharacterId);
+        Check(service.EnsureStartPoint() && service.DescribeBackups(20) is [{ GameStart: true }],
+              "a restore point is taken and listed");
+        var changed = (byte[])original.Clone();
+        changed[0] ^= 1;
+        game.Write(5, changed);
+        var reloaded = new KeySwapService(game, store, hud: hud, gameRun: "one");
+        Check(reloaded.EnsureStartPoint() && store.LoadBackup(file).Binds[5].Data == Convert.ToHexString(original),
+              "reloading the plugin keeps the restore point");
+        Check(!service.DeleteBackup(file).Ok && store.StartPointExists(game.CharacterId),
+              "the restore point cannot be deleted");
+        store.PruneBackups(game.CharacterId, 1);
+        Check(service.RestoreBackup(file).Ok && game.Read(5).SequenceEqual(original),
+              "restoring it brings back the game-start binds");
+        game.Write(5, changed);
+        var next = new KeySwapService(game, store, hud: hud, gameRun: "two");
+        Check(next.EnsureStartPoint() && store.LoadBackup(file).Binds[5].Data == Convert.ToHexString(changed),
+              "the next game start replaces it");
     }
 
     {

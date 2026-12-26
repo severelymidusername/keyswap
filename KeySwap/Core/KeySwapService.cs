@@ -54,6 +54,10 @@ public sealed class KeySwapService
     private readonly CurrentPreset current;
     private readonly Func<bool> neverSave;
     private readonly IGameHud? hud;
+    private readonly string gameRun;
+
+    // Characters whose restore point for this run of the game is in place.
+    private readonly HashSet<ulong> started = new();
 
     // Character id to the backup file holding the binds from before that character's last preset load.
     private readonly Dictionary<ulong, string> undo = new();
@@ -61,7 +65,7 @@ public sealed class KeySwapService
     public KeySwapService(IGameKeybinds game, PresetStore store, Func<DateTime>? clock = null,
                           Func<bool>? overwriteAccepted = null, Func<int?>? backupLimit = null,
                           CurrentPreset? current = null, Func<bool>? neverSave = null,
-                          IGameHud? hud = null)
+                          IGameHud? hud = null, string? gameRun = null)
     {
         this.game = game;
         this.store = store;
@@ -71,6 +75,39 @@ public sealed class KeySwapService
         this.current = current ?? new CurrentPreset();
         this.neverSave = neverSave ?? (() => false);
         this.hud = hud;
+        this.gameRun = gameRun ?? Guid.NewGuid().ToString("N");
+    }
+
+    /// <summary>
+    /// Takes the current character's restore point, once for each run of the game. Reloading or updating
+    /// the plugin keeps the one already taken.
+    /// </summary>
+    /// <returns>False if it is still to be taken.</returns>
+    public bool EnsureStartPoint()
+    {
+        try
+        {
+            if (game.Unavailable != null) return false;
+            var character = game.CharacterId;
+            if (started.Contains(character)) return true;
+
+            if (!store.HasStartPoint(character, gameRun))
+            {
+                var set = KeybindApplier.Capture(game, clock(), character);
+                set.GameRun = gameRun;
+                set.Movement = game.Movement;
+                if (hud is { Unavailable: null })
+                    set.Hud = Hud.Snapshot(hud, game.GameVersion, restoreLayouts: true);
+                store.SaveStartPoint(set, game.KeybindFilePath, hud?.FilePath);
+            }
+
+            started.Add(character);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>True when a load would not be refused for the state the game is in.</summary>
@@ -296,17 +333,23 @@ public sealed class KeySwapService
     public IReadOnlyList<BackupInfo> DescribeBackups(int limit)
     {
         var result = new List<BackupInfo>();
-        foreach (var file in store.ListBackups().Take(limit))
+        var files = store.ListBackups().Take(limit).ToList();
+        // The current character's restore point comes first, whatever its age.
+        var start = game.Unavailable == null ? PresetStore.StartPointFile(game.CharacterId) : null;
+        if (start != null && store.StartPointExists(game.CharacterId))
+            files.Insert(0, start);
+
+        foreach (var file in files)
         {
             try
             {
                 var set = store.LoadBackup(file);
                 result.Add(new BackupInfo(file, set.CreatedUtc, set.CharacterId == game.CharacterId, true, set.Movement,
-                                          set.Hud != null));
+                                          set.Hud != null, file == start));
             }
             catch (Exception)
             {
-                result.Add(new BackupInfo(file, null, false, false));
+                result.Add(new BackupInfo(file, null, false, false, GameStart: file == start));
             }
         }
 
@@ -362,6 +405,9 @@ public sealed class KeySwapService
             current.Set(game.CharacterId, preset);
             return new Outcome(true, $"The {what} is already active.{hudNote}") { Unchanged = true };
         }
+
+        // Normally taken at login; make sure of it before the first change.
+        EnsureStartPoint();
 
         // Back up before touching anything. An exception here aborts the load.
         var before = KeybindApplier.Capture(game, clock(), game.CharacterId);

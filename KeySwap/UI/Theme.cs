@@ -26,6 +26,9 @@ internal static class Theme
     /// <summary>Marks experimental features.</summary>
     public static readonly Vector4 Caution = Hex(0xF5D24C);
 
+    /// <summary>Marks the game-start restore point.</summary>
+    public static readonly Vector4 Restore = Hex(0xE89AC7);
+
     public static readonly Vector4 Danger = Hex(0xF0707E);
     public static readonly Vector4 Clear = new(0, 0, 0, 0);
 

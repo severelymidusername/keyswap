@@ -39,5 +39,8 @@ public sealed class KeybindSet
     /// </summary>
     public HudSettings? Hud { get; set; }
 
+    /// <summary>Set on a game-start restore point: which run of the game it was taken in.</summary>
+    public string? GameRun { get; set; }
+
     public List<KeybindEntry> Binds { get; set; } = new();
 }

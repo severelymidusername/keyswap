@@ -121,6 +121,14 @@ Starting classes such as Gladiator are not listed.
 
 Repeated switching does not pile up backups: a recent identical backup is moved to the front instead.
 
+### Game-start restore point
+
+The first time a character logs in after the game starts, their keybinds, movement type and HUD layouts are saved
+as a restore point. It is listed first on the **Backups** tab, in pink, and restoring it works like any other
+backup. It cannot be deleted from the plugin and is never pruned; the next game start replaces it. Reloading or
+updating the plugin keeps it. If the plugin is installed while the game is running, it holds the setup from that
+moment instead.
+
 ## Build
 
 ```powershell
@@ -139,7 +147,8 @@ To try a local build, add the full path of `KeySwap\bin\Release\KeySwap.dll` und
 Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
 
 - `presets\`: your presets.
-- `backups\`: the binds from before every load, each with a copy of `KEYBIND.DAT`, plus overwritten
+- `backups\`: the game-start restore points (in `game-start\`), the binds from before every load, each with a
+  copy of `KEYBIND.DAT`, plus overwritten
   and deleted presets (backups made before a HUD change also copy `ADDON.DAT`). **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
   after a load makes a backup, that character's backups beyond the newest N are permanently deleted. Untick it
   to keep them all. Old preset copies are never deleted. The trash icon on the **Backups** tab permanently

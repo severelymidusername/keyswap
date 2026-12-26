@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -46,12 +47,19 @@ internal sealed class BackupsPage : IPage
             ImGui.PushID(backup.File);
             var detail = !backup.Readable ? "File cannot be read"
                 : backup.ThisCharacter ? "This character" : "Another character";
+            if (backup.GameStart && backup.Readable)
+                detail = "Restore point";
             if (backup.Movement is { } movement)
                 detail += $", restores {movement}";
             if (backup.Hud)
                 detail += backup.Movement == null ? ", restores HUD" : ", HUD";
-            var title = backup.CreatedUtc == null ? backup.File : Widgets.Format(backup.CreatedUtc);
-            var (actions, end) = Widgets.BeginCard(title, detail, backup.Readable ? Theme.Muted : Theme.Danger, null, buttons);
+            var time = backup.CreatedUtc == null ? backup.File : Widgets.Format(backup.CreatedUtc);
+            var title = backup.GameStart ? $"Game start, {time}" : time;
+            var color = !backup.Readable ? Theme.Danger : backup.GameStart ? Theme.Restore : Theme.Muted;
+            var line = ImGui.GetTextLineHeight() + (2 * S);
+            var extra = backup.GameStart ? (line * 2) + (8 * S) : 0;
+            var (actions, end) = Widgets.BeginCard(title, detail, color, backup.GameStart ? Theme.Restore : null,
+                                                  buttons, extra);
 
             // The card may cut long text off, so hovering shows all of it.
             if (ImGui.IsItemHovered())
@@ -67,6 +75,19 @@ internal sealed class BackupsPage : IPage
 
             ImGui.EndDisabled();
 
+            if (backup.GameStart)
+            {
+                // No delete button: only the next game start replaces it.
+                var at = new Vector2(end.X + (16 * S), end.Y - extra);
+                var draw = ImGui.GetWindowDrawList();
+                draw.AddText(at, Theme.U32(Theme.Muted), "Your setup when this game session began.");
+                draw.AddText(at + new Vector2(0, line), Theme.U32(Theme.Muted),
+                             "Replaced next game start. Cannot be deleted.");
+                Widgets.EndCard(end);
+                ImGui.PopID();
+                continue;
+            }
+
             // A backup that cannot be read can still be deleted.
             ImGui.SameLine();
             if (widgets.IconButton("delete", FontAwesomeIcon.Trash, icon, Theme.Danger, "Delete backup"))
@@ -79,7 +100,7 @@ internal sealed class BackupsPage : IPage
             ImGui.PopID();
         }
 
-        if (data.Backups.Count == WindowData.BackupsShown)
+        if (data.Backups.Count(b => !b.GameStart) == WindowData.BackupsShown)
             Widgets.Muted($"Only the newest {WindowData.BackupsShown} are listed. Older ones are in the folder.");
 
         if (ImGui.Button("Open backup folder"))

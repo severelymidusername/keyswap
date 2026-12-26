@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
@@ -31,7 +32,10 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Header header;
     private readonly KeySwapService service;
     private readonly Configuration config;
+    private readonly WindowData data;
     private readonly JobAutomation automation;
+    private ulong startPointCharacter;
+    private long nextStartPointAttempt;
     private readonly JobCommandRunner jobCommands = new(ChatCommands.Execute);
 
     public Plugin()
@@ -43,9 +47,11 @@ public sealed class Plugin : IDalamudPlugin
                                      backupLimit: () => config.DeleteOldBackups ? config.BackupsToKeep : null,
                                      current: new CurrentPreset(config.CurrentPresets, SaveConfig),
                                      neverSave: () => config.NeverOverwriteGameFiles,
-                                     hud: new GameHud(Player, Log));
+                                     hud: new GameHud(Player, Log),
+                                     // The game's start time, so that reloading the plugin is not a new run.
+                                     gameRun: Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks.ToString());
         var widgets = new Widgets(PluginInterface.UiBuilder);
-        var data = new WindowData(service);
+        data = new WindowData(service);
         header = new Header(PluginInterface.UiBuilder, widgets, data, service, Run);
         // Tabs appear in this order.
         IPage[] pages =
@@ -100,8 +106,23 @@ public sealed class Plugin : IDalamudPlugin
 
     private void SaveConfig() => PluginInterface.SavePluginConfig(config);
 
+    private void KeepStartPoint()
+    {
+        var character = Player.IsLoaded ? Player.ContentId : 0;
+        if (character == startPointCharacter || Environment.TickCount64 < nextStartPointAttempt) return;
+        if (character != 0 && !service.EnsureStartPoint())
+        {
+            nextStartPointAttempt = Environment.TickCount64 + 5000;
+            return;
+        }
+
+        startPointCharacter = character;
+        data.Invalidate();
+    }
+
     private void OnUpdate(IFramework framework)
     {
+        KeepStartPoint();
         var job = Player.IsLoaded ? Player.ClassJob.RowId : 0;
         if (automation.Tick(job, service.CanLoadNow) is { } preset)
             Run(() => service.LoadPreset(preset, true), outcome => RunJobCommand(job, outcome));

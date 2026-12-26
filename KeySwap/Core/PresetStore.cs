@@ -28,6 +28,7 @@ public sealed class PresetStore
 
     private readonly string presetDir;
     private readonly string oldPresetDir;
+    private readonly string startDir;
 
     public string BackupDir { get; }
 
@@ -38,6 +39,8 @@ public sealed class PresetStore
         oldPresetDir = Path.Combine(BackupDir, "presets");
         Directory.CreateDirectory(presetDir);
         Directory.CreateDirectory(oldPresetDir);
+        startDir = Path.Combine(BackupDir, "game-start");
+        Directory.CreateDirectory(startDir);
     }
 
     /// <summary>Null if the name can be used, otherwise why not.</summary>
@@ -128,6 +131,52 @@ public sealed class PresetStore
         return stem;
     }
 
+    /// <summary>
+    /// A character's restore point from game start. It has its own folder and is not named like a backup, so it
+    /// is never listed by <see cref="ListBackups"/>, pruned, reused or deleted by hand; only the next one
+    /// replaces it.
+    /// </summary>
+    public static string StartPointFile(ulong characterId) => $"start-{characterId}.json";
+
+    public bool StartPointExists(ulong characterId) => File.Exists(BackupPath(StartPointFile(characterId)));
+
+    public bool HasStartPoint(ulong characterId, string gameRun)
+    {
+        var path = BackupPath(StartPointFile(characterId));
+        try
+        {
+            return File.Exists(path) && Read(path).GameRun == gameRun;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Replaces the character's restore point, with copies of the game's files as a backup has.</summary>
+    public void SaveStartPoint(KeybindSet set, string? datPath = null, string? addonPath = null)
+    {
+        var path = BackupPath(StartPointFile(set.CharacterId));
+        var stem = path[..^".json".Length];
+        CopyOrRemove(datPath, stem + DatSuffix);
+        CopyOrRemove(set.Hud == null ? null : addonPath, stem + AddonSuffix);
+
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(set, Json));
+        // Read it back before it replaces the old one.
+        if (Read(temp).Binds.Count != set.Binds.Count)
+            throw new IOException("The restore point could not be verified.");
+        File.Move(temp, path, true);
+    }
+
+    private static void CopyOrRemove(string? source, string target)
+    {
+        if (source != null && File.Exists(source))
+            File.WriteAllBytes(target, File.ReadAllBytes(source));
+        else
+            File.Delete(target);
+    }
+
     private string? FindSame(KeybindSet set, byte[]? dat)
     {
         foreach (var file in ListBackups().Take(DuplicateSearchDepth))
@@ -203,7 +252,13 @@ public sealed class PresetStore
                     .OrderByDescending(n => n[..^".json".Length], StringComparer.Ordinal)
                     .ToList();
 
-    public KeybindSet LoadBackup(string fileName) => Read(Path.Combine(BackupDir, Path.GetFileName(fileName)));
+    public KeybindSet LoadBackup(string fileName) => Read(BackupPath(fileName));
+
+    private string BackupPath(string fileName)
+    {
+        var name = Path.GetFileName(fileName);
+        return Path.Combine(name.StartsWith("start-", StringComparison.Ordinal) ? startDir : BackupDir, name);
+    }
 
     private string PresetPath(string name) => Path.Combine(presetDir, name + ".json");
 
