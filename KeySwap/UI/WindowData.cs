@@ -24,6 +24,8 @@ internal sealed class WindowData
 
     public bool CanUndo { get; private set; }
 
+    public int? HudSlot { get; private set; }
+
     /// <summary>Read everything again on the next frame.</summary>
     public void Invalidate() => stale = true;
 
@@ -39,6 +41,7 @@ internal sealed class WindowData
         Presets = service.DescribePresets();
         Movement = service.CurrentMovement;
         CanUndo = service.CanUndoLoad;
+        HudSlot = service.CurrentHudSlot;
         if (changed)
             Backups = service.DescribeBackups(BackupsShown);
     }

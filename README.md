@@ -82,8 +82,8 @@ Each preset card has an **Advanced settings** arrow.
 
 ## Switching HUD layout
 
-Under a preset's **Advanced settings**, **Switch to HUD layout** shows one of the game's four layouts when the
-preset loads. The default is **Don't switch**. It works whether or not the preset overwrites any layouts, is backed
+Under a preset's **Advanced settings**, tick **Switch to HUD layout** and choose **HUD 1** to **HUD 4** to show
+that layout when the preset loads. It is off by default. It works whether or not the preset overwrites any layouts, is backed
 up like other HUD changes, and is skipped under **Never overwrite game files**.
 
 ## HUD Layout Overwrite (experimental)

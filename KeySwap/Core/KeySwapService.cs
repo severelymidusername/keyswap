@@ -78,6 +78,9 @@ public sealed class KeySwapService
 
     public MovementType? CurrentMovement => game.Unavailable == null ? game.Movement : null;
 
+    /// <summary>The HUD layout on screen, counting from 0; null when it cannot be read.</summary>
+    public int? CurrentHudSlot => game.Unavailable == null && hud is { Unavailable: null } ? hud.CurrentSlot : null;
+
     /// <summary>Switches between Standard and Legacy movement. Touches no keybinds or files.</summary>
     public Outcome SwapMovement() => Guard(() =>
     {
