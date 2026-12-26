@@ -16,6 +16,7 @@ internal sealed class AutomationPage : IPage
     private readonly Configuration config;
     private readonly Jobs jobs;
     private readonly Action save;
+    private readonly HashSet<uint> expanded = new();
     private uint selectedJob;
     private string selectedPreset = string.Empty;
 
@@ -64,6 +65,8 @@ internal sealed class AutomationPage : IPage
         if (remove is { } id)
         {
             config.JobPresets.Remove(id);
+            config.JobCommands.Remove(id);
+            expanded.Remove(id);
             save();
         }
     }
@@ -153,16 +156,70 @@ internal sealed class AutomationPage : IPage
         var icon = 34 * S;
         var detail = found ? $"Loads \"{preset}\"" : $"Preset \"{preset}\" is missing";
 
+        var open = expanded.Contains(job.Id);
+        config.JobCommands.TryGetValue(job.Id, out var command);
+        var problem = command is { Command.Length: > 0 } ? JobCommandRunner.Problem(command.Command.Trim()) : null;
+        var extra = Widgets.FoldHeight;
+        if (open)
+        {
+            extra += (ImGui.GetFrameHeightWithSpacing() * 2) + (8 * S);
+            if (problem != null)
+                extra += ImGui.GetTextLineHeight() + (4 * S);
+        }
+
         var start = ImGui.GetCursorScreenPos();
         var (actions, end) = Widgets.BeginCard(job.Name, detail, found ? Theme.Muted : Theme.Danger, null,
-                                                  button, inset: icon + (10 * S));
+                                                  button, extra, icon + (10 * S));
         var iconMin = start + new Vector2(13 * S, 13 * S);
         ImGui.GetWindowDrawList().AddImage(jobs.Icon(job.Id), iconMin, iconMin + new Vector2(icon));
 
         ImGui.SetCursorScreenPos(actions);
         var remove = widgets.IconButton("remove", FontAwesomeIcon.Trash, button, Theme.Danger, "Remove");
+
+        var top = new Vector2(end.X, end.Y - extra);
+        if (widgets.AdvancedFold(top, open) && !expanded.Remove(job.Id))
+            expanded.Add(job.Id);
+        if (open)
+            CommandSetting(job.Id, command, problem, top + new Vector2(16 * S, Widgets.FoldHeight + (2 * S)));
+
         Widgets.EndCard(end);
         ImGui.PopID();
         return remove;
+    }
+
+    private void CommandSetting(uint job, JobCommand? command, string? problem, Vector2 origin)
+    {
+        var enabled = command?.Enabled == true;
+        ImGui.SetCursorScreenPos(origin);
+        if (Widgets.Checkbox("Run command after:", ref enabled))
+        {
+            Setting(job).Enabled = enabled;
+            save();
+        }
+
+        var y = origin.Y + ImGui.GetFrameHeightWithSpacing();
+        ImGui.SetCursorScreenPos(new Vector2(origin.X, y));
+        var text = command?.Command ?? string.Empty;
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - (32 * S));
+        Widgets.PushOutline();
+        // The hint only shows what a command looks like; it is never stored or run.
+        if (ImGui.InputTextWithHint("##command", "/echo Done!", ref text, JobCommandRunner.MaxBytes))
+            Setting(job).Command = text;
+        Widgets.PopOutline();
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            save();
+
+        if (problem != null)
+        {
+            ImGui.GetWindowDrawList().AddText(new Vector2(origin.X, y + ImGui.GetFrameHeightWithSpacing()),
+                                              Theme.U32(Theme.Caution), problem);
+        }
+    }
+
+    private JobCommand Setting(uint job)
+    {
+        if (!config.JobCommands.TryGetValue(job, out var command))
+            config.JobCommands[job] = command = new JobCommand();
+        return command;
     }
 }

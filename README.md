@@ -104,6 +104,12 @@ On the **Automation** tab, link a job to a preset under **Job presets**. Switchi
 including its movement type. Links apply to all characters. Nothing happens at login, only on a switch.
 If the game's Keybind window is open, the preset loads once it is closed.
 
+Each job's card has its own **Advanced settings**:
+
+- **Run command after:** when ticked, the command in the box is entered after that job's preset has loaded on a
+  job change. Off by default; the `/echo Done!` shown in the empty box is only an example. It must start with `/`,
+  it does not run if the load fails, and commands cannot run within three seconds of each other.
+
 The job list follows the game's own menu order. Crafters and gatherers are hidden unless you tick
 **Show Crafters & Gatherers in Automation Selection** on the **Settings** tab, which adds them at the end.
 Starting classes such as Gladiator are not listed.

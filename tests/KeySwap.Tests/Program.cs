@@ -306,6 +306,26 @@ try
     }
 
     {
+        var ran = new List<string>();
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var runner = new JobCommandRunner(ran.Add, () => now);
+        Check(runner.Run(null) == null && runner.Run(new JobCommand { Command = "/echo hi" }) == null
+              && runner.Run(new JobCommand { Enabled = true }) == null && ran.Count == 0,
+              "a job command is off by default and an empty one runs nothing");
+        Check(runner.Run(new JobCommand { Enabled = true, Command = "  /echo hi " }) == null && ran.SequenceEqual(new[] { "/echo hi" }),
+              "a ticked command runs");
+        now = now.AddSeconds(1);
+        Check(runner.Run(new JobCommand { Enabled = true, Command = "/echo again" }) is { Ok: false } && ran.Count == 1,
+              "commands cannot run back to back");
+        now = now.AddSeconds(5);
+        Check(runner.Run(new JobCommand { Enabled = true, Command = "hello everyone" }) is { Ok: false }
+              && runner.Run(new JobCommand { Enabled = true, Command = "/echo a\n/echo b" }) is { Ok: false }
+              && runner.Run(new JobCommand { Enabled = true, Command = "/" + new string('a', 600) }) is { Ok: false }
+              && ran.Count == 1,
+              "chat text, several lines and over-long commands are refused");
+    }
+
+    {
         var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
         var never = true;

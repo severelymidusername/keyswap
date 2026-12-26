@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Dalamud.Configuration;
+using KeySwap.Core;
 
 namespace KeySwap;
 
@@ -28,4 +29,7 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Job id to the preset loaded when the player switches to that job.</summary>
     public Dictionary<uint, string> JobPresets { get; set; } = new();
+
+    /// <summary>Job id to the command run after that job's preset has loaded.</summary>
+    public Dictionary<uint, JobCommand> JobCommands { get; set; } = new();
 }

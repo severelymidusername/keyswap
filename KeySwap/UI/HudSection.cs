@@ -37,14 +37,12 @@ internal sealed class HudSection
         // Off by default, and off keeps the stored layouts; the controls below stay usable to manage them.
         ImGui.SetCursorScreenPos(new Vector2(top.X, y));
         var enabled = preset.Hud?.Enabled == true;
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Caution);
-        if (Widgets.Checkbox("Apply HUD layouts (experimental)", ref enabled))
+        if (Widgets.Checkbox("Apply HUD layouts", ref enabled, "(experimental)"))
         {
             var value = enabled;
             run(() => service.SetHudEnabled(name, value));
         }
 
-        ImGui.PopStyleColor();
         y += ImGui.GetFrameHeightWithSpacing();
 
         var left = top.X + (24 * S);

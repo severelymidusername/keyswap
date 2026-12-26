@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
@@ -31,6 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly KeySwapService service;
     private readonly Configuration config;
     private readonly JobAutomation automation;
+    private readonly JobCommandRunner jobCommands = new(ChatCommands.Execute);
 
     public Plugin()
     {
@@ -102,7 +104,15 @@ public sealed class Plugin : IDalamudPlugin
     {
         var job = Player.IsLoaded ? Player.ClassJob.RowId : 0;
         if (automation.Tick(job, service.CanLoadNow) is { } preset)
-            Run(() => service.LoadPreset(preset, true));
+            Run(() => service.LoadPreset(preset, true), outcome => RunJobCommand(job, outcome));
+    }
+
+    private void RunJobCommand(uint job, Outcome loaded)
+    {
+        // Not after a failed load, nor once the player has moved on to another job.
+        if (!loaded.Ok || !Player.IsLoaded || Player.ClassJob.RowId != job) return;
+        if (jobCommands.Run(config.JobCommands.GetValueOrDefault(job)) is { } problem)
+            Announce(problem);
     }
 
     private void OnCommand(string command, string arguments)
@@ -130,14 +140,21 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     /// <summary>Runs a game-touching operation on the framework thread and reports the result.</summary>
-    private void Run(Func<Outcome> operation) => Framework.RunOnFrameworkThread(() =>
+    private void Run(Func<Outcome> operation) => Run(operation, null);
+
+    /// <param name="then">Called on the framework thread once the result has been reported.</param>
+    private void Run(Func<Outcome> operation, Action<Outcome>? then) => Framework.RunOnFrameworkThread(() =>
     {
         var pending = operation();
         // Waiting for the game's file write must not block the game itself.
         Task.Run(async () =>
         {
             var outcome = await pending.Settle();
-            await Framework.RunOnFrameworkThread(() => Announce(outcome));
+            await Framework.RunOnFrameworkThread(() =>
+            {
+                Announce(outcome);
+                then?.Invoke(outcome);
+            });
         });
     });
 

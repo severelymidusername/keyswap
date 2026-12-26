@@ -27,27 +27,30 @@ internal sealed class Widgets
     }
 
     // Use these rather than ImGui's own, which are as tall as a text field and look made for touch.
-    public static bool Checkbox(string label, ref bool value)
+    /// <param name="caution">Text after the label, shown in yellow.</param>
+    public static bool Checkbox(string label, ref bool value, string? caution = null)
     {
-        if (!Toggle(label, value, round: false)) return false;
+        if (!Toggle(label, value, round: false, caution)) return false;
         value = !value;
         return true;
     }
 
-    public static bool RadioButton(string label, bool selected) => Toggle(label, selected, round: true);
+    public static bool RadioButton(string label, bool selected) => Toggle(label, selected, round: true, null);
 
     /// <summary>
     /// A box or circle the height of the text, in a row as tall as other controls so that they line up.
     /// The label can be clicked too.
     /// </summary>
-    private static bool Toggle(string label, bool selected, bool round)
+    private static bool Toggle(string label, bool selected, bool round, string? caution)
     {
         var text = label.Split("##")[0];
         var size = ImGui.GetTextLineHeight();
         var gap = 7 * S;
         var height = ImGui.GetFrameHeight();
         var origin = ImGui.GetCursorScreenPos();
-        var clicked = ImGui.InvisibleButton(label, new Vector2(size + gap + ImGui.CalcTextSize(text).X, height));
+        var textWidth = ImGui.CalcTextSize(text).X;
+        var cautionWidth = caution == null ? 0 : ImGui.CalcTextSize(" " + caution).X;
+        var clicked = ImGui.InvisibleButton(label, new Vector2(size + gap + textWidth + cautionWidth, height));
         var fill = Theme.U32(ImGui.IsItemHovered() ? Theme.CardHover : Theme.Card);
 
         // GetColorU32 applies the disabled fade, and Text picks up a colour pushed by the caller.
@@ -75,7 +78,10 @@ internal sealed class Widgets
             }
         }
 
-        draw.AddText(new Vector2(min.X + size + gap, min.Y), ImGui.GetColorU32(ImGuiCol.Text), text);
+        var textX = min.X + size + gap;
+        draw.AddText(new Vector2(textX, min.Y), ImGui.GetColorU32(ImGuiCol.Text), text);
+        if (caution != null)
+            draw.AddText(new Vector2(textX + textWidth, min.Y), Theme.U32(Theme.Caution), " " + caution);
         return clicked;
     }
 
@@ -212,6 +218,32 @@ internal sealed class Widgets
         ImGui.Dummy(new Vector2(Math.Max(1, textMax.X - min.X), size.Y));
         return (actions, new Vector2(min.X, max.Y));
     }
+
+    /// <summary>
+    /// The "Advanced settings" arrow at the foot of a card, with the rule above it. Returns true when clicked.
+    /// </summary>
+    /// <param name="top">The left end of the rule; the fold takes <see cref="FoldHeight"/> below it.</param>
+    public bool AdvancedFold(Vector2 top, bool open)
+    {
+        var left = top.X + (16 * S);
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddLine(top + new Vector2(12 * S, 0), top + new Vector2(ImGui.GetContentRegionAvail().X - (12 * S), 0),
+                     Theme.U32(Theme.Border));
+
+        const string label = "Advanced settings";
+        var toggle = new Vector2(left, top.Y + (3 * S));
+        ImGui.SetCursorScreenPos(toggle);
+        var size = new Vector2((24 * S) + ImGui.CalcTextSize(label).X, 22 * S);
+        var clicked = ImGui.InvisibleButton("advanced", size);
+
+        var color = ImGui.IsItemHovered() ? Theme.Accent : Theme.Muted;
+        var middle = toggle.Y + (size.Y / 2);
+        Icon(draw, open ? FontAwesomeIcon.AngleDown : FontAwesomeIcon.AngleRight, new Vector2(left + (6 * S), middle), color);
+        draw.AddText(new Vector2(left + (18 * S), middle - (ImGui.GetTextLineHeight() / 2)), Theme.U32(color), label);
+        return clicked;
+    }
+
+    public static float FoldHeight => 28 * S;
 
     public static void EndCard(Vector2 end)
     {

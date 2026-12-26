@@ -98,7 +98,7 @@ internal sealed class PresetsPage : IPage
         var open = expanded.Contains(name);
         var row = ImGui.GetFrameHeightWithSpacing();
         var extra = !preset.Readable ? 0
-            : (28 * S) + (open ? (row * 2) + ImGui.GetTextLineHeight() + (20 * S) + hud.Height(preset) : 0);
+            : Widgets.FoldHeight + (open ? (row * 2) + ImGui.GetTextLineHeight() + (20 * S) + hud.Height(preset) : 0);
         var (actions, end) = Widgets.BeginCard(name, detail, color,
             preset.Active ? Theme.Success : preset.Modified ? Theme.Warning : null, buttons, extra, note: movementNote);
         // The card may cut long text off, so hovering shows all of it.
@@ -137,24 +137,8 @@ internal sealed class PresetsPage : IPage
         var name = preset.Name;
         var left = top.X + (16 * S);
         var draw = ImGui.GetWindowDrawList();
-        draw.AddLine(top + new Vector2(12 * S, 0), top + new Vector2(ImGui.GetContentRegionAvail().X - (12 * S), 0),
-                     Theme.U32(Theme.Border));
-
-        // The little arrow that folds the section out.
-        const string label = "Advanced settings";
-        var toggle = new Vector2(left, top.Y + (3 * S));
-        ImGui.SetCursorScreenPos(toggle);
-        var size = new Vector2((24 * S) + ImGui.CalcTextSize(label).X, 22 * S);
-        if (ImGui.InvisibleButton("advanced", size))
-        {
-            if (!expanded.Remove(name))
-                expanded.Add(name);
-        }
-
-        var color = ImGui.IsItemHovered() ? Theme.Accent : Theme.Muted;
-        var middle = toggle.Y + (size.Y / 2);
-        widgets.Icon(draw, open ? FontAwesomeIcon.AngleDown : FontAwesomeIcon.AngleRight, new Vector2(left + (6 * S), middle), color);
-        draw.AddText(new Vector2(left + (18 * S), middle - (ImGui.GetTextLineHeight() / 2)), Theme.U32(color), label);
+        if (widgets.AdvancedFold(top, open) && !expanded.Remove(name))
+            expanded.Add(name);
 
         if (!open) return;
 
