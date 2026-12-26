@@ -92,7 +92,7 @@ internal sealed class PresetsPage : IPage
         };
 
         var movementNote = preset.Movement is { } movement ? $"{movement} movement" : null;
-        if (preset.Hud is { Enabled: true })
+        if (preset.Hud is { Applies: true })
             movementNote = movementNote == null ? "HUD" : $"{movementNote}, HUD";
 
         var open = expanded.Contains(name);

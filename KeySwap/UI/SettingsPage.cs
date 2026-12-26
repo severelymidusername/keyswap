@@ -28,8 +28,8 @@ internal sealed class SettingsPage : IPage
 
         Widgets.Muted("The keybind file is not written to disk, so changes need to be applied every time the game is "
                       + "opened. Saving in the game's own Keybind window still writes them, and the game saves the "
-                      + "movement type itself. HUD layouts are not applied while this is on; storing them in "
-                      + "presets still works.");
+                      + "movement type itself. The HUD is not changed or switched while this is on; storing "
+                      + "layouts in presets still works.");
 
         ImGui.Spacing();
         Widgets.Heading("Automation");

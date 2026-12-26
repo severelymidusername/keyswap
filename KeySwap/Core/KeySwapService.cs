@@ -336,12 +336,12 @@ public sealed class KeySwapService
         // HUD changes are worked out up front, so that the backup below holds what they will replace.
         var hudPlan = default(HudPlan);
         var hudNote = string.Empty;
-        if (set.Hud is { Enabled: true })
+        if (set.Hud is { Applies: true })
         {
             if (neverSave())
-                hudNote = " HUD layouts were left alone: \"Never overwrite game files\" is on.";
+                hudNote = " The HUD was left alone: \"Never overwrite game files\" is on.";
             else if (hud == null || hud.Unavailable != null)
-                hudNote = $" HUD layouts were left alone. {hud?.Unavailable}";
+                hudNote = $" The HUD was left alone. {hud?.Unavailable}";
             else if (hud.IsEditorOpen)
                 return new Outcome(false, "Close the game's HUD Layout editor first.");
             else
@@ -365,7 +365,7 @@ public sealed class KeySwapService
         if (movement != null)
             before.Movement = previousMovement;
         if (hudPlan != null)
-            before.Hud = Hud.Snapshot(hud!, game.GameVersion);
+            before.Hud = Hud.Snapshot(hud!, game.GameVersion, restoreLayouts: hudPlan.Writes.Count > 0);
         var backupFile = Path.GetFileName(store.SaveBackup(before, game.KeybindFilePath, hud?.FilePath)) + ".json";
         Prune(before.CharacterId);
 
@@ -448,7 +448,9 @@ public sealed class KeySwapService
                 : $" Movement type set to {type}.";
         }
 
-        var hudPart = hudPlan == null ? string.Empty : ", HUD layout changes";
+        var hudPart = hudPlan == null ? string.Empty
+            : hudPlan.Writes.Count > 0 ? ", HUD layout changes"
+            : $", switched to HUD layout {hudPlan.SwitchTo + 1}";
         var loaded = $"Loaded {what} ({changes} bind changes{hudPart})";
         if (!saved)
             return new Outcome(false, $"{loaded} for now, but it was NOT saved to disk: {detail}{note}");
@@ -479,7 +481,7 @@ public sealed class KeySwapService
     }
 
     private HudPlan? PlanHud(HudSettings? settings)
-        => settings is { Enabled: true } && hud is { Unavailable: null } && game.Unavailable == null
+        => settings is { Applies: true } && hud is { Unavailable: null } && game.Unavailable == null
             ? Hud.Plan(settings, hud, game.GameVersion)
             : null;
 

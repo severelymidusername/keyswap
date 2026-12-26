@@ -327,6 +327,25 @@ try
 
     {
         var game = new FakeGame();
+        var hud = new FakeHud();
+        var service = new KeySwapService(game, new PresetStore(Path.Combine(root, "hudswitch")), hud: hud);
+        hud.Fill(0, 10);
+        service.SavePreset("a", false);
+        service.SetHudSlot("a", 0, true);
+        service.SetHudSwitch("a", 3);
+        hud.Fill(0, 11);
+        var edited = hud.Snapshot();
+        var loaded = service.LoadPreset("a");
+        Check(loaded.Ok && hud.CurrentSlot == 3 && hud.Snapshot() == edited && loaded.Message.Contains("switched to HUD layout 4"),
+              "a preset can switch layout without overwriting any");
+        hud.Fill(1, 22);
+        var later = hud.Snapshot();
+        Check(service.UndoLoad().Ok && hud.CurrentSlot == 0 && hud.Snapshot() == later,
+              "undoing a switch keeps HUD edits made since");
+    }
+
+    {
+        var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
         var never = true;
         var service = new KeySwapService(game, store, neverSave: () => never);

@@ -80,6 +80,12 @@ Each preset card has an **Advanced settings** arrow.
   **Standard** or **Legacy**, whichever is chosen for that preset. No other game setting is touched.
   Unticked (the default), movement is left alone. If a load changed it, restoring that backup changes it back.
 
+## Switching HUD layout
+
+Under a preset's **Advanced settings**, **Switch to HUD layout** shows one of the game's four layouts when the
+preset loads. The default is **Don't switch**. It works whether or not the preset overwrites any layouts, is backed
+up like other HUD changes, and is skipped under **Never overwrite game files**.
+
 ## HUD Layout Overwrite (experimental)
 
 **This replaces HUD layouts you have set up.** It is off for every preset until you tick **Apply HUD layouts**
@@ -88,7 +94,6 @@ layouts without applying them.
 
 - **Layouts 1-4:** ticking one stores what it holds now; unticking drops it. Loading the preset overwrites the
   ticked layouts with the stored copies. **Store current HUD layouts** updates the ticked ones.
-- **Then switch to:** optionally shows one of the four layouts after loading. The default is **Don't switch**.
 - Job presets apply it too, so HUD edits made since you stored a layout are replaced on a job change.
 - Before any HUD change, all four layouts, the one on screen and a copy of `ADDON.DAT` are backed up.
   **Restore** and **Undo load** put the layouts back.

@@ -6,7 +6,7 @@ using KeySwap.Core;
 
 namespace KeySwap.UI;
 
-/// <summary>The experimental HUD Layout Overwrite controls inside a preset's advanced settings.</summary>
+/// <summary>The HUD controls inside a preset's advanced settings: switching, and the experimental overwrite.</summary>
 internal sealed class HudSection
 {
     private readonly KeySwapService service;
@@ -34,6 +34,28 @@ internal sealed class HudSection
         var name = preset.Name;
         var y = top.Y;
 
+        // Switching is its own setting: it works whether or not layouts are overwritten.
+        ImGui.SetCursorScreenPos(new Vector2(top.X, y));
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Switch to HUD layout");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(140 * S);
+        var current = preset.Hud?.SwitchTo;
+        Widgets.PushOutline();
+        var open = ImGui.BeginCombo("##hudSwitch", SwitchName(current));
+        Widgets.PopOutline();
+        if (open)
+        {
+            foreach (var option in new int?[] { null, 0, 1, 2, 3 })
+            {
+                if (ImGui.Selectable(SwitchName(option), option == current))
+                    run(() => service.SetHudSwitch(name, option));
+            }
+
+            ImGui.EndCombo();
+        }
+
+        y += ImGui.GetFrameHeightWithSpacing();
         // Off by default, and off keeps the stored layouts; the controls below stay usable to manage them.
         ImGui.SetCursorScreenPos(new Vector2(top.X, y));
         var enabled = preset.Hud?.Enabled == true;
@@ -70,34 +92,13 @@ internal sealed class HudSection
         ImGui.EndDisabled();
 
         y += ImGui.GetFrameHeightWithSpacing();
-        ImGui.SetCursorScreenPos(new Vector2(left, y));
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Then switch to");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(140 * S);
-        var current = preset.Hud?.SwitchTo;
-        Widgets.PushOutline();
-        var open = ImGui.BeginCombo("##hudSwitch", SwitchName(current));
-        Widgets.PopOutline();
-        if (open)
-        {
-            foreach (var option in new int?[] { null, 0, 1, 2, 3 })
-            {
-                if (ImGui.Selectable(SwitchName(option), option == current))
-                    run(() => service.SetHudSwitch(name, option));
-            }
-
-            ImGui.EndCombo();
-        }
-
-        y += ImGui.GetFrameHeightWithSpacing();
         if (preset.HudStale)
             Line(left, ref y, "Stored before a patch. Store again to apply.", Theme.Caution);
         if (ShowsNeverSave(preset))
-            Line(left, ref y, "Not applied: never overwrite is on.", Theme.Caution);
+            Line(top.X, ref y, "Not applied: never overwrite is on.", Theme.Caution);
     }
 
-    private bool ShowsNeverSave(PresetInfo preset) => preset.Hud?.Enabled == true && neverSave();
+    private bool ShowsNeverSave(PresetInfo preset) => preset.Hud?.Applies == true && neverSave();
 
     private static string SwitchName(int? slot) => slot is { } s ? $"Layout {s + 1}" : "Don't switch";
 

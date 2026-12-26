@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace KeySwap.Core;
 
@@ -13,13 +14,21 @@ public sealed record HudSlot(int Slot, string Data, string GameVersion);
 /// </summary>
 public sealed class HudSettings
 {
-    /// <summary>Whether loading applies any of this. Off keeps the stored layouts without using them.</summary>
+    /// <summary>
+    /// Whether loading overwrites layouts with the stored ones. Off keeps them without using them.
+    /// <see cref="SwitchTo"/> applies either way.
+    /// </summary>
     public bool Enabled { get; set; }
 
     public List<HudSlot> Layouts { get; set; } = new();
 
     public int? SwitchTo { get; set; }
 
+    /// <summary>Whether loading has anything to do with the HUD at all.</summary>
+    [JsonIgnore]
+    public bool Applies => Enabled || SwitchTo != null;
+
+    [JsonIgnore]
     public bool IsEmpty => !Enabled && Layouts.Count == 0 && SwitchTo == null;
 
     public bool Same(HudSettings? other)
@@ -44,9 +53,13 @@ public static class Hud
         => new(slot, Convert.ToHexString(game.ReadSlot(slot)), gameVersion);
 
     /// <summary>Every layout and which one is on screen, for a backup.</summary>
-    public static HudSettings Snapshot(IGameHud game, string gameVersion) => new()
+    /// <param name="restoreLayouts">
+    /// False when only the layout on screen is about to change, so that restoring only switches back and
+    /// leaves later HUD edits alone. The layouts are recorded either way.
+    /// </param>
+    public static HudSettings Snapshot(IGameHud game, string gameVersion, bool restoreLayouts) => new()
     {
-        Enabled = true,
+        Enabled = restoreLayouts,
         Layouts = Enumerable.Range(0, Slots).Select(s => Capture(game, s, gameVersion)).ToList(),
         SwitchTo = game.CurrentSlot,
     };
@@ -58,7 +71,7 @@ public static class Hud
     {
         var writes = new List<(int, byte[])>();
         var stale = 0;
-        foreach (var layout in settings.Layouts)
+        foreach (var layout in settings.Enabled ? settings.Layouts : new List<HudSlot>())
         {
             if (layout.Slot is < 0 or >= Slots) continue;
             if (layout.GameVersion != gameVersion)
