@@ -25,7 +25,39 @@ internal static class Theme
 
     private const int VarCount = 5;
     private const int ContentVarCount = 3;
-    private const int ColorCount = 19;
+
+    private static readonly (ImGuiCol Slot, Vector4 Color)[] Colors =
+    {
+        (ImGuiCol.WindowBg, Background),
+        (ImGuiCol.ChildBg, Clear),
+        (ImGuiCol.PopupBg, Card),
+        (ImGuiCol.Border, Border),
+        (ImGuiCol.TitleBg, Background),
+        (ImGuiCol.TitleBgActive, Card),
+        (ImGuiCol.TitleBgCollapsed, Background),
+        (ImGuiCol.Text, Text),
+        (ImGuiCol.TextDisabled, Muted),
+        (ImGuiCol.TextSelectedBg, AccentDeep),
+        (ImGuiCol.FrameBg, Card),
+        (ImGuiCol.FrameBgHovered, CardHover),
+        (ImGuiCol.FrameBgActive, CardHover),
+        (ImGuiCol.Button, CardHover),
+        (ImGuiCol.ButtonHovered, Border),
+        (ImGuiCol.ButtonActive, AccentDeep),
+        // Highlighted rows in drop-down lists.
+        (ImGuiCol.Header, AccentDeep),
+        (ImGuiCol.HeaderHovered, Border),
+        (ImGuiCol.HeaderActive, AccentDeep),
+        (ImGuiCol.Separator, Border),
+        (ImGuiCol.ScrollbarBg, Clear),
+        (ImGuiCol.ScrollbarGrab, Border),
+        (ImGuiCol.ScrollbarGrabHovered, AccentDeep),
+        (ImGuiCol.ScrollbarGrabActive, Accent),
+        (ImGuiCol.CheckMark, Accent),
+        (ImGuiCol.ResizeGrip, Accent with { W = 0.25f }),
+        (ImGuiCol.ResizeGripHovered, Accent with { W = 0.6f }),
+        (ImGuiCol.ResizeGripActive, Accent),
+    };
 
     public static float Scale => ImGuiHelpers.GlobalScale;
 
@@ -42,25 +74,8 @@ internal static class Theme
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 10 * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, 10 * s);
 
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, Background);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Clear);
-        ImGui.PushStyleColor(ImGuiCol.PopupBg, Card);
-        ImGui.PushStyleColor(ImGuiCol.Border, Border);
-        ImGui.PushStyleColor(ImGuiCol.TitleBg, Background);
-        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, Card);
-        ImGui.PushStyleColor(ImGuiCol.TitleBgCollapsed, Background);
-        ImGui.PushStyleColor(ImGuiCol.Text, Text);
-        ImGui.PushStyleColor(ImGuiCol.TextDisabled, Muted);
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, Card);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, CardHover);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, CardHover);
-        ImGui.PushStyleColor(ImGuiCol.Button, CardHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Border);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, AccentDeep);
-        ImGui.PushStyleColor(ImGuiCol.ScrollbarBg, Clear);
-        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, Border);
-        ImGui.PushStyleColor(ImGuiCol.CheckMark, Accent);
-        ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Fade(Accent, 0.25f));
+        foreach (var (slot, color) in Colors)
+            ImGui.PushStyleColor(slot, color);
     }
 
     /// <summary>
@@ -79,7 +94,7 @@ internal static class Theme
 
     public static void Pop()
     {
-        ImGui.PopStyleColor(ColorCount);
+        ImGui.PopStyleColor(Colors.Length);
         ImGui.PopStyleVar(VarCount);
     }
 

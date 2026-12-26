@@ -27,6 +27,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly WindowSystem windows = new("KeySwap");
     private readonly MainWindow window;
+    private readonly Header header;
     private readonly KeySwapService service;
     private readonly Configuration config;
     private readonly JobAutomation automation;
@@ -39,11 +40,20 @@ public sealed class Plugin : IDalamudPlugin
                                      overwriteAccepted: () => config.OverwriteAccepted,
                                      backupLimit: () => config.DeleteOldBackups ? config.BackupsToKeep : null,
                                      current: new CurrentPreset(config.CurrentPresets, SaveConfig));
-        window = new MainWindow(PluginInterface.UiBuilder, service, store, Run,
-                                () => config.OverwriteAccepted, AcceptOverwrite,
-                                new AutomationTab(config, new Jobs(Data, Textures), SaveConfig),
-                                new SettingsTab(config, SaveConfig),
-                                () => config.HideUndoButton);
+        var widgets = new Widgets(PluginInterface.UiBuilder);
+        var data = new WindowData(service);
+        header = new Header(PluginInterface.UiBuilder, widgets, data, service, Run);
+        // Tabs appear in this order.
+        IPage[] pages =
+        {
+            new PresetsPage(widgets, data, service, Run),
+            new AutomationPage(widgets, data, config, new Jobs(Data, Textures), SaveConfig),
+            new BackupsPage(widgets, data, service, store, Run),
+            new SettingsPage(config, SaveConfig),
+        };
+        window = new MainWindow(widgets, data, header,
+                                new Footer(widgets, data, service, Run, () => config.HideUndoButton), pages,
+                                () => config.OverwriteAccepted, AcceptOverwrite);
         automation = new JobAutomation(config.JobPresets);
         windows.AddWindow(window);
 
@@ -69,13 +79,13 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi -= Open;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         windows.RemoveAllWindows();
-        window.Dispose();
+        header.Dispose();
         Commands.RemoveHandler(Command);
     }
 
     private void Open() => window.IsOpen = true;
 
-    private void OpenSettings() => window.OpenSettings();
+    private void OpenSettings() => window.Open<SettingsPage>();
 
     private void AcceptOverwrite()
     {

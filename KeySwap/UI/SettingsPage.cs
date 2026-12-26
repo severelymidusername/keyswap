@@ -3,19 +3,22 @@ using Dalamud.Bindings.ImGui;
 
 namespace KeySwap.UI;
 
-internal sealed class SettingsTab
+internal sealed class SettingsPage : IPage
 {
     private readonly Configuration config;
     private readonly Action save;
 
-    public SettingsTab(Configuration config, Action save)
+    public SettingsPage(Configuration config, Action save)
     {
         this.config = config;
         this.save = save;
     }
 
+    public string Title => "Settings";
+
     public void Draw()
     {
+        Widgets.Heading("Automation");
         var show = config.ShowCraftersAndGatherers;
         if (ImGui.Checkbox("Show Crafters & Gatherers in Automation Selection", ref show))
         {
@@ -23,6 +26,8 @@ internal sealed class SettingsTab
             save();
         }
 
+        ImGui.Spacing();
+        Widgets.Heading("Window and chat");
         var hideUndo = config.HideUndoButton;
         if (ImGui.Checkbox("Always hide the \"Undo load\" button", ref hideUndo))
         {
@@ -37,6 +42,8 @@ internal sealed class SettingsTab
             save();
         }
 
+        ImGui.Spacing();
+        Widgets.Heading("Backups");
         var prune = config.DeleteOldBackups;
         if (ImGui.Checkbox("Delete old backups, always keep", ref prune))
         {
@@ -53,8 +60,6 @@ internal sealed class SettingsTab
             save();
         }
 
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
-        ImGui.TextWrapped("Counted per character. Older backups are permanently deleted the next time a load makes one.");
-        ImGui.PopStyleColor();
+        Widgets.Muted("Counted per character. Older backups are permanently deleted the next time a load makes one.");
     }
 }

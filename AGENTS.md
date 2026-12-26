@@ -34,7 +34,7 @@ save a preset, change a bind, load the preset, and confirm it still holds after 
 |---|---|
 | `KeySwap/Core/` | Presets, backups, loading, job automation. No game access; covered by the tests |
 | `KeySwap/Game/` | Everything that reads or writes the game |
-| `KeySwap/UI/` | The window |
+| `KeySwap/UI/` | The window. Each tab is an `IPage` listed in `Plugin.cs`; reuse `Widgets` and `Theme` |
 | `KeySwap/Plugin.cs` | Start-up, the `/keyswap` command, wiring |
 | `pluginmaster.json` | Custom repository entry, edited by hand |
 

@@ -9,33 +9,38 @@ using KeySwap.Game;
 
 namespace KeySwap.UI;
 
-internal sealed class AutomationTab
+internal sealed class AutomationPage : IPage
 {
+    private readonly Widgets widgets;
+    private readonly WindowData data;
     private readonly Configuration config;
     private readonly Jobs jobs;
     private readonly Action save;
     private uint selectedJob;
     private string selectedPreset = string.Empty;
 
-    public AutomationTab(Configuration config, Jobs jobs, Action save)
+    public AutomationPage(Widgets widgets, WindowData data, Configuration config, Jobs jobs, Action save)
     {
+        this.widgets = widgets;
+        this.data = data;
         this.config = config;
         this.jobs = jobs;
         this.save = save;
     }
 
+    public string Title => "Automation";
+
     private static float S => Theme.Scale;
 
-    public void Draw(MainWindow window, IReadOnlyList<PresetInfo> presets)
+    public void Draw()
     {
-        ImGui.TextUnformatted("Job presets");
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
-        ImGui.TextWrapped("Switching to a job loads the preset linked to it.");
-        ImGui.PopStyleColor();
+        var presets = data.Presets;
+        Widgets.Heading("Job presets");
+        Widgets.Muted("Switching to a job loads the preset linked to it.");
 
         if (presets.Count == 0)
         {
-            window.Empty(FontAwesomeIcon.Magic, "No presets to link", "Save a preset first.");
+            widgets.Empty(FontAwesomeIcon.Magic, "No presets to link", "Save a preset first.");
             return;
         }
 
@@ -44,7 +49,7 @@ internal sealed class AutomationTab
 
         if (config.JobPresets.Count == 0)
         {
-            window.Empty(FontAwesomeIcon.Magic, "No job presets yet", "Pick a job and a preset, then press Add.");
+            widgets.Empty(FontAwesomeIcon.Magic, "No job presets yet", "Pick a job and a preset, then press Add.");
             return;
         }
 
@@ -52,7 +57,7 @@ internal sealed class AutomationTab
         foreach (var job in jobs.All)
         {
             if (!config.JobPresets.TryGetValue(job.Id, out var preset)) continue;
-            if (Card(window, job, preset, presets.Any(p => p.Name == preset && p.Readable)))
+            if (Card(job, preset, presets.Any(p => p.Name == preset && p.Readable)))
                 remove = job.Id;
         }
 
@@ -77,7 +82,7 @@ internal sealed class AutomationTab
         var presetExists = presets.Any(p => p.Name == selectedPreset);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(combo);
-        if (ImGui.BeginCombo("##preset", presetExists ? selectedPreset : "Preset…"))
+        if (ImGui.BeginCombo("##preset", presetExists ? selectedPreset : "Preset"))
         {
             foreach (var option in presets.Where(p => p.Readable))
             {
@@ -92,7 +97,7 @@ internal sealed class AutomationTab
         ImGui.BeginDisabled(job == null || !presetExists);
         // Adding a job that is already linked changes its preset.
         var label = job != null && config.JobPresets.ContainsKey(job.Id) ? "Change" : "Add";
-        if (MainWindow.AccentButton(label, new Vector2(button, ImGui.GetFrameHeight())))
+        if (Widgets.AccentButton(label, new Vector2(button, ImGui.GetFrameHeight())))
         {
             config.JobPresets[selectedJob] = selectedPreset;
             save();
@@ -109,7 +114,7 @@ internal sealed class AutomationTab
         var icon = frame - (6 * S);
 
         // Leading spaces leave room for the icon drawn over the closed combo.
-        var preview = selected == null ? "Job…" : "       " + selected.Name;
+        var preview = selected == null ? "Job" : "       " + selected.Name;
         var open = ImGui.BeginCombo("##job", preview, ImGuiComboFlags.HeightLarge);
         if (selected != null)
         {
@@ -141,7 +146,7 @@ internal sealed class AutomationTab
     }
 
     /// <returns>True if the link should be removed.</returns>
-    private bool Card(MainWindow window, Job job, string preset, bool found)
+    private bool Card(Job job, string preset, bool found)
     {
         ImGui.PushID((int)job.Id);
         var button = 32 * S;
@@ -149,14 +154,14 @@ internal sealed class AutomationTab
         var detail = found ? $"Loads \"{preset}\"" : $"Preset \"{preset}\" is missing";
 
         var start = ImGui.GetCursorScreenPos();
-        var (actions, end) = MainWindow.BeginCard(job.Name, detail, found ? Theme.Muted : Theme.Danger, null,
+        var (actions, end) = Widgets.BeginCard(job.Name, detail, found ? Theme.Muted : Theme.Danger, null,
                                                   button, inset: icon + (10 * S));
         var iconMin = start + new Vector2(13 * S, 13 * S);
         ImGui.GetWindowDrawList().AddImage(jobs.Icon(job.Id), iconMin, iconMin + new Vector2(icon));
 
         ImGui.SetCursorScreenPos(actions);
-        var remove = window.IconButton("remove", FontAwesomeIcon.Trash, button, Theme.Danger, "Remove");
-        MainWindow.EndCard(end);
+        var remove = widgets.IconButton("remove", FontAwesomeIcon.Trash, button, Theme.Danger, "Remove");
+        Widgets.EndCard(end);
         ImGui.PopID();
         return remove;
     }
