@@ -18,6 +18,19 @@ internal sealed class SettingsPage : IPage
 
     public void Draw()
     {
+        Widgets.Heading("Game files");
+        var never = config.NeverOverwriteGameFiles;
+        if (ImGui.Checkbox("Never overwrite game files", ref never))
+        {
+            config.NeverOverwriteGameFiles = never;
+            save();
+        }
+
+        Widgets.Muted("The keybind file is not written to disk, so changes need to be applied every time the game is "
+                      + "opened. Saving in the game's own Keybind window still writes them, and the game saves the "
+                      + "movement type itself.");
+
+        ImGui.Spacing();
         Widgets.Heading("Automation");
         var show = config.ShowCraftersAndGatherers;
         if (ImGui.Checkbox("Show Crafters & Gatherers in Automation Selection", ref show))

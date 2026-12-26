@@ -199,6 +199,24 @@ try
     }
 
     {
+        var game = new FakeGame();
+        var store = new PresetStore(Path.Combine(root, "sessiononly"));
+        var never = true;
+        var service = new KeySwapService(game, store, neverSave: () => never);
+        game.Fill(1);
+        var wanted = game.Snapshot();
+        service.SavePreset("a", false);
+        game.Fill(2);
+        var loaded = service.LoadPreset("a");
+        Check(loaded.Ok && game.Snapshot() == wanted && game.Saves == 0, "never overwriting applies binds without saving");
+        Check(loaded.Written == null && loaded.IfNotWritten == null && loaded.Message.Contains("until the game closes"),
+              "and says they last until the game closes, with no save to wait for");
+        Check(service.UndoLoad().Ok && game.Saves == 0, "undo does not save either");
+        never = false;
+        Check(service.LoadPreset("a").Ok && game.Saves == 1, "turning the option off saves again");
+    }
+
+    {
         var (game, store, _) = Setup("notice");
         var accepted = false;
         var service = new KeySwapService(game, store, overwriteAccepted: () => accepted);

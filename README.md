@@ -2,8 +2,8 @@
 
 Saves your FFXIV keybinds as named presets and loads them without restarting the game.
 
-**KeySwap overwrites your keybind file (`KEYBIND.DAT`).** It backs up before every load, but use it at your own
-risk. It is a third-party plugin, and a game patch can stop it saving until it is updated.
+**KeySwap overwrites your keybind file (`KEYBIND.DAT`)**, unless you turn on **Never overwrite game files**. It
+backs up before every load, but use it at your own risk. It is a third-party plugin, and a game patch can stop it saving until it is updated.
 
 ## Install
 
@@ -44,6 +44,15 @@ you press **I understand**.
 
 Tick **Hide KeySwap's chat messages** under **Settings** to keep results out of chat, errors included. They
 still show in the window's message bar and in `/xllog`.
+
+## Never overwrite game files
+
+Tick this under **Settings** to apply presets to the running game only. KeySwap then never asks the game to write
+`KEYBIND.DAT`, so your saved binds come back when the game is restarted and presets need to be loaded again.
+
+- If you save in the game's own Keybind window, the game writes whatever is applied at that moment.
+- A preset's movement type is a game setting, which the game saves itself.
+- Job presets load on a job change, not at login.
 
 ## Undo load
 
@@ -102,10 +111,9 @@ Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
 
 - `presets\`: your presets.
 - `backups\`: the binds from before every load, each with a copy of `KEYBIND.DAT`, plus overwritten
-  and deleted presets. Nothing here is removed automatically unless you tick
-  **Delete old backups, always keep N** on the **Settings** tab (off by default, N = 5). Then, after a load
-  makes a backup, that character's backups beyond the newest N are permanently deleted. Old preset copies
-  are never deleted.
+  and deleted presets. **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
+  after a load makes a backup, that character's backups beyond the newest N are permanently deleted. Untick it
+  to keep them all. Old preset copies are never deleted.
 
 If something goes wrong beyond `/keyswap restore`, close the game and copy a `*.KEYBIND.DAT` backup over
 `KEYBIND.DAT` in the character's `FFXIV_CHR...` folder.

@@ -51,13 +51,14 @@ public sealed class KeySwapService
     private readonly Func<bool> overwriteAccepted;
     private readonly Func<int?> backupLimit;
     private readonly CurrentPreset current;
+    private readonly Func<bool> neverSave;
 
     // Character id to the backup file holding the binds from before that character's last preset load.
     private readonly Dictionary<ulong, string> undo = new();
 
     public KeySwapService(IGameKeybinds game, PresetStore store, Func<DateTime>? clock = null,
                           Func<bool>? overwriteAccepted = null, Func<int?>? backupLimit = null,
-                          CurrentPreset? current = null)
+                          CurrentPreset? current = null, Func<bool>? neverSave = null)
     {
         this.game = game;
         this.store = store;
@@ -65,6 +66,7 @@ public sealed class KeySwapService
         this.overwriteAccepted = overwriteAccepted ?? (() => true);
         this.backupLimit = backupLimit ?? (() => null);
         this.current = current ?? new CurrentPreset();
+        this.neverSave = neverSave ?? (() => false);
     }
 
     /// <summary>True when a load would not be refused for the state the game is in.</summary>
@@ -282,7 +284,8 @@ public sealed class KeySwapService
         var saved = true;
         var detail = string.Empty;
         Func<bool>? written = null;
-        if (changes > 0)
+        var sessionOnly = neverSave();
+        if (changes > 0 && !sessionOnly)
         {
             try
             {
@@ -316,10 +319,11 @@ public sealed class KeySwapService
         if (!saved)
             return new Outcome(false, $"{loaded} for now, but it was NOT saved to disk: {detail}{note}");
 
-        return new Outcome(!movementFailed, $"{loaded}{(changes > 0 ? " and saved" : string.Empty)}.{note}")
+        var kept = changes == 0 ? string.Empty : sessionOnly ? " until the game closes" : " and saved";
+        return new Outcome(!movementFailed, $"{loaded}{kept}.{note}")
         {
             Written = written,
-            IfNotWritten = new Outcome(false,
+            IfNotWritten = written == null ? null : new Outcome(false,
                 $"{loaded}, but KEYBIND.DAT was not seen to change, so it may not survive a restart.{note}"),
         };
     }

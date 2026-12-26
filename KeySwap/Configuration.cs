@@ -12,13 +12,16 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool ShowCraftersAndGatherers { get; set; }
 
-    public bool DeleteOldBackups { get; set; }
+    public bool DeleteOldBackups { get; set; } = true;
 
     public int BackupsToKeep { get; set; } = 5;
 
     public bool HideUndoButton { get; set; }
 
     public bool HideChatMessages { get; set; }
+
+    /// <summary>Loads change the game's memory only; KEYBIND.DAT is left as it is.</summary>
+    public bool NeverOverwriteGameFiles { get; set; }
 
     /// <summary>Character id to the preset that character last used.</summary>
     public Dictionary<ulong, string> CurrentPresets { get; set; } = new();

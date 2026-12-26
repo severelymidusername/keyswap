@@ -39,7 +39,8 @@ public sealed class Plugin : IDalamudPlugin
         service = new KeySwapService(new GameKeybinds(Player, GameConfig, Log), store,
                                      overwriteAccepted: () => config.OverwriteAccepted,
                                      backupLimit: () => config.DeleteOldBackups ? config.BackupsToKeep : null,
-                                     current: new CurrentPreset(config.CurrentPresets, SaveConfig));
+                                     current: new CurrentPreset(config.CurrentPresets, SaveConfig),
+                                     neverSave: () => config.NeverOverwriteGameFiles);
         var widgets = new Widgets(PluginInterface.UiBuilder);
         var data = new WindowData(service);
         header = new Header(PluginInterface.UiBuilder, widgets, data, service, Run);

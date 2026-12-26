@@ -23,6 +23,9 @@ Checked against game `2026.11.25.0000.0000`, the Dalamud dev libraries installed
 - Its vtable matches the library's `UserFileEvent` slots: `GetHasChanges` returns byte `+0x44`, `GetIsSavePending` byte `+0x45`, `SaveFile(bool force)` is slot 14.
 - `WriteFile` serialises all 679 entries from the in-memory array, so `SaveFile(true)` should persist whatever is currently applied.
 - `SetKeybind` itself does not write the file, and was not seen to set `HasChanges`.
+- `SaveFile` returns without writing unless `force` is set, `HasChanges` is set or a write is already pending. So
+  **Never overwrite game files** works by not asking for the save. Not confirmed in game: whether anything forces a
+  save of this file later, such as at logout.
 
 So: `((UserFileEvent*)((byte*)UIInputData.Instance() + 0x9D0))->SaveFile(true)`.
 
