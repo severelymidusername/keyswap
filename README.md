@@ -132,7 +132,8 @@ The first time a character logs in after the game starts, their keybinds, moveme
 as a restore point. It is listed first on the **Backups** tab, in pink, and restoring it works like any other
 backup. It cannot be deleted from the plugin and is never pruned; the next game start replaces it. Reloading or
 updating the plugin keeps it. If the plugin is installed while the game is running, it holds the setup from that
-moment instead.
+moment instead. If the game's HUD data is not ready yet, the HUD layouts are added as soon as it is, within 30
+seconds.
 
 ## Build
 

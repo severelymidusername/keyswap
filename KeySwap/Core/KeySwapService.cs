@@ -56,6 +56,10 @@ public sealed class KeySwapService
     private readonly IGameHud? hud;
     private readonly string gameRun;
 
+    // How long after taking a restore point the HUD layouts may still be added to it. Kept short, so that
+    // edits made later in the session are not taken for the game-start state.
+    private static readonly TimeSpan HudWindow = TimeSpan.FromSeconds(30);
+
     // Characters whose restore point for this run of the game is in place.
     private readonly HashSet<ulong> started = new();
 
@@ -83,7 +87,7 @@ public sealed class KeySwapService
     /// Takes the current character's restore point, once for each run of the game. Reloading or updating
     /// the plugin keeps the one already taken.
     /// </summary>
-    /// <returns>False if it is still to be taken.</returns>
+    /// <returns>False if it, or its HUD layouts, are still to be taken: call again.</returns>
     public bool EnsureStartPoint()
     {
         try
@@ -102,6 +106,7 @@ public sealed class KeySwapService
                 store.SaveStartPoint(set, game.KeybindFilePath, hud?.FilePath);
             }
 
+            if (!CompleteStartPoint(character)) return false;
             started.Add(character);
             return true;
         }
@@ -109,6 +114,20 @@ public sealed class KeySwapService
         {
             return false;
         }
+    }
+
+    /// <summary>Adds the HUD layouts to a restore point taken before the game's HUD data was ready.</summary>
+    /// <returns>False while it is worth trying again.</returns>
+    private bool CompleteStartPoint(ulong character)
+    {
+        if (hud == null) return true;
+        var set = store.LoadBackup(PresetStore.StartPointFile(character));
+        if (set.Hud != null || clock() - set.CreatedUtc > HudWindow) return true;
+        if (hud.Unavailable != null) return false;
+
+        set.Hud = Hud.Snapshot(hud, game.GameVersion, restoreLayouts: true);
+        store.AddStartPointHud(set, hud.FilePath);
+        return true;
     }
 
     /// <summary>True when a load would not be refused for the state the game is in.</summary>

@@ -113,7 +113,7 @@ public sealed class Plugin : IDalamudPlugin
         if (character == startPointCharacter || Environment.TickCount64 < nextStartPointAttempt) return;
         if (character != 0 && !service.EnsureStartPoint())
         {
-            nextStartPointAttempt = Environment.TickCount64 + 5000;
+            nextStartPointAttempt = Environment.TickCount64 + 1000;
             return;
         }
 

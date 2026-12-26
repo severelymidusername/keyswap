@@ -160,7 +160,19 @@ public sealed class PresetStore
         var stem = path[..^".json".Length];
         CopyOrRemove(datPath, stem + DatSuffix);
         CopyOrRemove(set.Hud == null ? null : addonPath, stem + AddonSuffix);
+        WriteStartPoint(set, path);
+    }
 
+    /// <summary>Adds HUD layouts to a restore point, leaving its keybinds and KEYBIND.DAT copy as they are.</summary>
+    public void AddStartPointHud(KeybindSet set, string? addonPath = null)
+    {
+        var path = BackupPath(StartPointFile(set.CharacterId));
+        CopyOrRemove(addonPath, path[..^".json".Length] + AddonSuffix);
+        WriteStartPoint(set, path);
+    }
+
+    private static void WriteStartPoint(KeybindSet set, string path)
+    {
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(set, Json));
         // Read it back before it replaces the old one.

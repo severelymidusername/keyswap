@@ -443,6 +443,26 @@ try
               $"{(byCommand ? "restore" : "undo")} only puts back the layouts the load replaced");
     }
 
+    foreach (var late in new[] { false, true })
+    {
+        var game = new FakeGame();
+        var hud = new FakeHud { Unavailable = "not ready" };
+        var store = new PresetStore(Path.Combine(root, "latehud" + late));
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var service = new KeySwapService(game, store, () => now, hud: hud, gameRun: "one");
+        var file = PresetStore.StartPointFile(game.CharacterId);
+        var first = service.EnsureStartPoint();
+        var binds = store.LoadBackup(file).Binds;
+        game.Fill(7);
+        now = now.AddSeconds(late ? 31 : 5);
+        hud.Unavailable = null;
+        var second = service.EnsureStartPoint();
+        var set = store.LoadBackup(file);
+        Check(!first && second && set.Binds.SequenceEqual(binds) && (set.Hud == null) == late,
+              late ? "HUD layouts are not added to a restore point long after it was taken"
+                   : "HUD layouts are added to a restore point once the HUD is ready");
+    }
+
     {
         var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
@@ -693,7 +713,7 @@ sealed class FakeHud : IGameHud
     public int Reloads { get; private set; }
     public bool DropNextWrite { get; set; }
     public bool ThrowOnReload { get; set; }
-    public string? Unavailable => null;
+    public string? Unavailable { get; set; }
     public bool IsEditorOpen { get; set; }
     public string? FilePath { get; set; }
     public int CurrentSlot { get; private set; }
