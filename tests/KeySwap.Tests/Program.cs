@@ -199,6 +199,24 @@ try
     }
 
     {
+        var (game, store, service) = Setup("deletebackup");
+        game.Fill(1);
+        service.SavePreset("a", false);
+        game.Fill(2);
+        var dat = Path.Combine(root, "deletebackup", "KEYBIND.DAT");
+        File.WriteAllText(dat, "old file");
+        game.KeybindFilePath = dat;
+        service.LoadPreset("a");
+        var file = store.ListBackups().Single();
+        Check(!service.DeleteBackup("..\\presets\\a.json").Ok && store.ListPresets().Count == 1,
+              "only backups can be deleted this way");
+        Check(service.DeleteBackup(file).Ok && store.ListBackups().Count == 0
+              && Directory.GetFiles(store.BackupDir, "*.KEYBIND.DAT").Length == 0,
+              "deleting a backup removes it and its KEYBIND.DAT copy");
+        Check(!service.CanUndoLoad && !service.UndoLoad().Ok, "a load cannot be undone once its backup is deleted");
+    }
+
+    {
         var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
         var never = true;

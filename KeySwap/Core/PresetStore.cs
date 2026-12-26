@@ -7,8 +7,8 @@ using System.Text.Json;
 namespace KeySwap.Core;
 
 /// <summary>
-/// Preset and backup files. Nothing here destroys data: overwritten and deleted presets
-/// are moved into the backup folder.
+/// Preset and backup files. Overwritten and deleted presets are moved into the backup folder;
+/// only backups are ever destroyed, by pruning or when the player deletes one.
 /// </summary>
 public sealed class PresetStore
 {
@@ -164,6 +164,18 @@ public sealed class PresetStore
             File.Delete(path[..^".json".Length] + DatSuffix);
             File.Delete(path);
         }
+    }
+
+    /// <summary>Permanently deletes one backup and its KEYBIND.DAT copy.</summary>
+    public void DeleteBackup(string fileName)
+    {
+        var name = Path.GetFileName(fileName);
+        if (!name.StartsWith("backup-", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal))
+            throw new ArgumentException($"\"{fileName}\" is not a backup.");
+
+        var path = Path.Combine(BackupDir, name);
+        File.Delete(path[..^".json".Length] + DatSuffix);
+        File.Delete(path);
     }
 
     /// <summary>Backup file names, newest first.</summary>

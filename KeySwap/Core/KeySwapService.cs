@@ -172,6 +172,19 @@ public sealed class KeySwapService
         return new Outcome(true, $"Deleted preset \"{name}\". A copy is in the backup folder.");
     });
 
+    public Outcome DeleteBackup(string fileName) => Guard(() =>
+    {
+        store.DeleteBackup(fileName);
+        // A load whose backup is gone can no longer be undone.
+        foreach (var (character, file) in undo.ToArray())
+        {
+            if (file == fileName)
+                undo.Remove(character);
+        }
+
+        return new Outcome(true, "Deleted the backup.");
+    });
+
     /// <summary>Read-only summary of every preset, compared against the live binds.</summary>
     public IReadOnlyList<PresetInfo> DescribePresets()
     {

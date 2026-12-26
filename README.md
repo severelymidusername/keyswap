@@ -113,7 +113,8 @@ Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
 - `backups\`: the binds from before every load, each with a copy of `KEYBIND.DAT`, plus overwritten
   and deleted presets. **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
   after a load makes a backup, that character's backups beyond the newest N are permanently deleted. Untick it
-  to keep them all. Old preset copies are never deleted.
+  to keep them all. Old preset copies are never deleted. The trash icon on the **Backups** tab permanently
+  deletes a single backup, after asking.
 
 If something goes wrong beyond `/keyswap restore`, close the game and copy a `*.KEYBIND.DAT` backup over
 `KEYBIND.DAT` in the character's `FFXIV_CHR...` folder.

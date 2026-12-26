@@ -38,7 +38,9 @@ internal sealed class BackupsPage : IPage
             return;
         }
 
-        var button = 92 * S;
+        var restore = 80 * S;
+        var icon = 32 * S;
+        var buttons = restore + ImGui.GetStyle().ItemSpacing.X + icon;
         foreach (var backup in data.Backups)
         {
             ImGui.PushID(backup.File);
@@ -47,17 +49,30 @@ internal sealed class BackupsPage : IPage
             if (backup.Movement is { } movement)
                 detail += $", restores {movement}";
             var title = backup.CreatedUtc == null ? backup.File : Widgets.Format(backup.CreatedUtc);
-            var (actions, end) = Widgets.BeginCard(title, detail, backup.Readable ? Theme.Muted : Theme.Danger, null, button);
+            var (actions, end) = Widgets.BeginCard(title, detail, backup.Readable ? Theme.Muted : Theme.Danger, null, buttons);
+
+            // The card may cut long text off, so hovering shows all of it.
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip($"{title}\n{detail}");
 
             ImGui.SetCursorScreenPos(actions);
             ImGui.BeginDisabled(!backup.Readable);
-            if (ImGui.Button("Restore", new Vector2(button, 32 * S)))
+            if (ImGui.Button("Restore", new Vector2(restore, icon)))
             {
                 var file = backup.File;
                 run(() => service.RestoreBackup(file));
             }
 
             ImGui.EndDisabled();
+
+            // A backup that cannot be read can still be deleted.
+            ImGui.SameLine();
+            if (widgets.IconButton("delete", FontAwesomeIcon.Trash, icon, Theme.Danger, "Delete backup"))
+                ImGui.OpenPopup("delete?");
+            var doomed = backup.File;
+            Widgets.Confirm("delete?", $"Delete the backup from {title}?", "Delete",
+                            () => run(() => service.DeleteBackup(doomed)), "This cannot be undone.");
+
             Widgets.EndCard(end);
             ImGui.PopID();
         }

@@ -45,12 +45,14 @@ internal sealed class Widgets
     }
 
     /// <summary>The popup opened with <c>ImGui.OpenPopup(id)</c> before something is replaced or deleted.</summary>
-    public static void Confirm(string id, string question, string action, Action confirmed)
+    /// <param name="consequence">What happens to the thing being replaced or deleted.</param>
+    public static void Confirm(string id, string question, string action, Action confirmed,
+                               string consequence = "The old file is kept in the backup folder.")
     {
         if (!ImGui.BeginPopup(id)) return;
         ImGui.TextUnformatted(question);
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
-        ImGui.TextUnformatted("The old file is kept in the backup folder.");
+        ImGui.TextUnformatted(consequence);
         ImGui.PopStyleColor();
 
         if (AccentButton(action, new Vector2(110 * S, 0)))
