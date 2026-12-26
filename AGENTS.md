@@ -52,7 +52,8 @@ save a preset, change a bind, load the preset, and confirm it still holds after 
 
 Only when the author asks.
 
-1. Raise `<Version>` in `KeySwap/KeySwap.csproj`, test and build.
+1. Raise `<Version>` and rewrite `<Changelog>` in `KeySwap/KeySwap.csproj`, test and build. Put the same text in
+   `Changelog` in both `pluginmaster.json` files; Dalamud does not read the GitHub release notes.
 2. Commit, push, and create release `vX.Y.Z` with `KeySwap/bin/Release/KeySwap/latest.zip`.
 3. Then set `AssemblyVersion` (and `DalamudApiLevel` if it changed) in `pluginmaster.json`, commit and push.
 4. Make the same change in [severelymidusername/plugins](https://github.com/severelymidusername/plugins).
