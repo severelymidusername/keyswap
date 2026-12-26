@@ -218,6 +218,95 @@ try
 
     {
         var game = new FakeGame();
+        var hud = new FakeHud();
+        var never = false;
+        var store = new PresetStore(Path.Combine(root, "hud"));
+        var service = new KeySwapService(game, store, neverSave: () => never, hud: hud);
+        game.Fill(1);
+        hud.Fill(0, 10);
+        hud.Fill(2, 30);
+        service.SavePreset("a", false);
+        Check(store.LoadPreset("a").Hud == null, "a new preset leaves the HUD alone");
+        Check(service.SetHudSlot("a", 0, true).Ok && service.SetHudSlot("a", 2, true).Ok
+              && store.LoadPreset("a").Hud!.Layouts.Select(l => l.Slot).SequenceEqual(new[] { 0, 2 }),
+              "ticking a layout stores it, and only ticked ones are stored");
+        var stored = hud.Snapshot();
+        hud.Fill(0, 11);
+        hud.Fill(1, 21);
+        var edited = hud.Snapshot();
+        Check(service.LoadPreset("a").Ok && hud.Snapshot() == edited && hud.Saves == 0
+              && service.DescribePresets().Single() is { Active: true, HudDiffers: false },
+              "stored layouts are not applied until the preset's HUD overwrite is on");
+        Check(service.SetHudEnabled("a", true).Ok && store.LoadPreset("a").Hud!.Layouts.Count == 2, "it can be turned on");
+        Check(service.DescribePresets().Single() is { Active: false, HudDiffers: true }, "a HUD difference means not active");
+
+        var addon = Path.Combine(root, "hud", "ADDON.DAT");
+        File.WriteAllText(addon, "old hud file");
+        hud.FilePath = addon;
+        var loaded = service.LoadPreset("a");
+        Check(loaded.Ok && hud.ReadSlot(0)[0] == 10 && hud.ReadSlot(1)[0] == 21 && hud.ReadSlot(2)[0] == 30,
+              "loading overwrites only the ticked layouts");
+        Check(hud.Saves == 1 && hud.Reloads == 1 && game.Saves == 0, "the HUD is redrawn and saved, the unchanged keybinds are not");
+        Check(Directory.GetFiles(store.BackupDir, "*.ADDON.DAT").Length == 1, "ADDON.DAT is copied first");
+        Check(service.CanUndoLoad && service.UndoLoad().Ok && hud.Snapshot() == edited, "undo puts the layouts back");
+
+        service.SetHudSwitch("a", 2);
+        Check(service.LoadPreset("a").Ok && hud.CurrentSlot == 2, "a preset can switch layout");
+        Check(service.UndoLoad().Ok && hud.CurrentSlot == 0 && hud.Snapshot() == edited, "undo switches back too");
+
+        Check(service.SavePreset("a", true).Ok && store.LoadPreset("a").Hud!.SwitchTo == 2
+              && store.LoadPreset("a").Hud!.Layouts.Count == 2, "overwriting binds keeps the HUD settings");
+        service.StoreHud("a");
+        Check(Convert.FromHexString(store.LoadPreset("a").Hud!.Layouts[0].Data)[0] == 11, "the store button replaces ticked layouts");
+        service.SetHudSwitch("a", null);
+        service.SetHudSlot("a", 0, false);
+        service.SetHudSlot("a", 2, false);
+        service.SetHudEnabled("a", false);
+        Check(store.LoadPreset("a").Hud == null, "unticking everything removes the settings");
+
+        service.SetHudSlot("a", 0, true);
+        service.SetHudEnabled("a", true);
+        hud.Fill(0, 99);
+        var before = hud.Snapshot();
+        hud.IsEditorOpen = true;
+        Check(!service.LoadPreset("a").Ok && hud.Snapshot() == before && !service.StoreHud("a").Ok && !service.CanLoadNow,
+              "nothing happens while the HUD editor is open");
+        hud.IsEditorOpen = false;
+        never = true;
+        var session = service.LoadPreset("a");
+        Check(session.Ok && hud.Snapshot() == before && session.Message.Contains("left alone"),
+              "never overwriting skips the HUD");
+        Check(service.StoreHud("a").Ok, "but layouts can still be stored");
+        never = false;
+        hud.Fill(0, 98);
+        before = hud.Snapshot();
+        game.GameVersion += "-patched";
+        var stale = service.LoadPreset("a");
+        Check(stale.Ok && hud.Snapshot() == before && stale.Message.Contains("skipped"), "layouts from before a patch are skipped");
+        service.StoreHud("a");
+        hud.Fill(0, 97);
+        before = hud.Snapshot();
+        game.Fill(5);
+        var binds = game.Snapshot();
+        hud.DropNextWrite = true;
+        var failed = service.LoadPreset("a");
+        Check(!failed.Ok && hud.Snapshot() == before && game.Snapshot() == binds, "a layout that does not take rolls everything back");
+        hud.ThrowOnReload = true;
+        var thrown = service.LoadPreset("a");
+        Check(!thrown.Ok && game.Snapshot() == binds && hud.Snapshot() == before && thrown.Message.Contains("ADDON.DAT"),
+              "an error while restoring the HUD still restores the keybinds");
+        hud.ThrowOnReload = false;
+        never = true;
+        Check(service.LoadPreset("a").Ok, "keybinds load with the HUD skipped");
+        Check(service.LoadPreset("a", true) is { Ok: true, Quiet: true }, "an automatic load that changes nothing stays silent");
+        never = false;
+        Check(service.DeleteBackup(store.ListBackups()[0]).Ok
+              && Directory.GetFiles(store.BackupDir, "*.ADDON.DAT").Length == store.ListBackups().Count(f => store.LoadBackup(f).Hud != null),
+              "deleting a backup removes its ADDON.DAT copy");
+    }
+
+    {
+        var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
         var never = true;
         var service = new KeySwapService(game, store, neverSave: () => never);
@@ -405,7 +494,7 @@ internal sealed class FakeGame : IGameKeybinds
     public string? Unavailable => null;
     public bool IsKeybindWindowOpen { get; set; }
     public ulong CharacterId => 42;
-    public string GameVersion => "test";
+    public string GameVersion { get; set; } = "test";
     public string? KeybindFilePath { get; set; }
     public int Count => binds.Length;
 
@@ -456,4 +545,46 @@ internal sealed class FakeGame : IGameKeybinds
     }
 
     public string Snapshot() => string.Concat(binds.Select(Convert.ToHexString));
+}
+
+sealed class FakeHud : IGameHud
+{
+    private readonly byte[][] slots = Enumerable.Range(0, Hud.Slots).Select(_ => new byte[Hud.SlotSize]).ToArray();
+
+    public int Saves { get; private set; }
+    public int Reloads { get; private set; }
+    public bool DropNextWrite { get; set; }
+    public bool ThrowOnReload { get; set; }
+    public string? Unavailable => null;
+    public bool IsEditorOpen { get; set; }
+    public string? FilePath { get; set; }
+    public int CurrentSlot { get; private set; }
+
+    public void Fill(int slot, byte value) => Array.Fill(slots[slot], value);
+
+    public string Snapshot() => string.Concat(slots.Select(Convert.ToHexString));
+
+    public byte[] ReadSlot(int slot) => (byte[])slots[slot].Clone();
+
+    public void WriteSlot(int slot, byte[] data)
+    {
+        if (DropNextWrite) DropNextWrite = false;
+        else slots[slot] = (byte[])data.Clone();
+    }
+
+    public void Reload()
+    {
+        if (ThrowOnReload) throw new InvalidOperationException("The HUD reload failed.");
+        Reloads++;
+    }
+
+    public void SwitchTo(int slot) => CurrentSlot = slot;
+
+    public bool TrySave(out Func<bool>? written, out string detail)
+    {
+        Saves++;
+        written = null;
+        detail = string.Empty;
+        return true;
+    }
 }

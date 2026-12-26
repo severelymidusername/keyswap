@@ -12,6 +12,9 @@ internal static class Theme
     public static readonly Vector4 Card = Hex(0x18222E);
     public static readonly Vector4 CardHover = Hex(0x203040);
     public static readonly Vector4 Border = Hex(0x2D4358);
+    /// <summary>Edge of small controls, which would otherwise vanish into the card behind them.</summary>
+    public static readonly Vector4 Outline = Hex(0x6E93B0);
+
     public static readonly Vector4 Accent = Hex(0x8FD3F4);
     public static readonly Vector4 AccentHover = Hex(0xB8E6FB);
     public static readonly Vector4 AccentDeep = Hex(0x2E6C94);
@@ -20,6 +23,9 @@ internal static class Theme
     public static readonly Vector4 OnAccent = Hex(0x0A1721);
     public static readonly Vector4 Success = Hex(0x6FD6A4);
     public static readonly Vector4 Warning = Hex(0xF5A04C);
+    /// <summary>Marks experimental features.</summary>
+    public static readonly Vector4 Caution = Hex(0xF5D24C);
+
     public static readonly Vector4 Danger = Hex(0xF0707E);
     public static readonly Vector4 Clear = new(0, 0, 0, 0);
 

@@ -14,11 +14,14 @@ internal sealed class PresetsPage : IPage
     private readonly WindowData data;
     private readonly KeySwapService service;
     private readonly Action<Func<Outcome>> run;
+    private readonly HudSection hud;
     private readonly HashSet<string> expanded = new();
     private string newName = string.Empty;
 
-    public PresetsPage(Widgets widgets, WindowData data, KeySwapService service, Action<Func<Outcome>> run)
+    public PresetsPage(Widgets widgets, WindowData data, KeySwapService service, Action<Func<Outcome>> run,
+                       HudSection hud)
     {
+        this.hud = hud;
         this.widgets = widgets;
         this.data = data;
         this.service = service;
@@ -79,19 +82,23 @@ internal sealed class PresetsPage : IPage
         {
             { Readable: false } => ("File cannot be read", Theme.Danger),
             { Active: true } => ("Active now", Theme.Success),
+            { Modified: true, Differences: 0, HudDiffers: true } => ("Last loaded, HUD differs", Theme.Warning),
             { Modified: true, Differences: 0 } => ("Last loaded, movement differs", Theme.Warning),
             { Modified: true, Differences: { } n } => ($"Last loaded, {Binds(n)}", Theme.Warning),
+            { Differences: 0, HudDiffers: true } => ("HUD layout differs", Theme.Muted),
             { Differences: 0 } => ("Movement type differs", Theme.Muted),
             { Differences: { } n } => (Binds(n), Theme.Muted),
             _ => ($"Saved {Widgets.Format(preset.CreatedUtc)}", Theme.Muted),
         };
 
         var movementNote = preset.Movement is { } movement ? $"{movement} movement" : null;
+        if (preset.Hud is { Enabled: true })
+            movementNote = movementNote == null ? "HUD" : $"{movementNote}, HUD";
 
         var open = expanded.Contains(name);
         var row = ImGui.GetFrameHeightWithSpacing();
         var extra = !preset.Readable ? 0
-            : (28 * S) + (open ? (row * 2) + ImGui.GetTextLineHeight() + (12 * S) : 0);
+            : (28 * S) + (open ? (row * 2) + ImGui.GetTextLineHeight() + (20 * S) + hud.Height(preset) : 0);
         var (actions, end) = Widgets.BeginCard(name, detail, color,
             preset.Active ? Theme.Success : preset.Modified ? Theme.Warning : null, buttons, extra, note: movementNote);
         // The card may cut long text off, so hovering shows all of it.
@@ -155,7 +162,7 @@ internal sealed class PresetsPage : IPage
         var y = top.Y + (30 * S);
         ImGui.SetCursorScreenPos(new Vector2(left, y));
         var apply = preset.Movement != null;
-        if (ImGui.Checkbox("Apply movement type", ref apply))
+        if (Widgets.Checkbox("Apply movement type", ref apply))
         {
             // Start from what the game uses now, so ticking the box alone changes nothing.
             var value = apply ? data.Movement ?? MovementType.Standard : (MovementType?)null;
@@ -164,15 +171,17 @@ internal sealed class PresetsPage : IPage
 
         ImGui.SetCursorScreenPos(new Vector2(left + (24 * S), y + row));
         ImGui.BeginDisabled(preset.Movement == null);
-        if (ImGui.RadioButton("Standard", preset.Movement == MovementType.Standard))
+        if (Widgets.RadioButton("Standard", preset.Movement == MovementType.Standard))
             run(() => service.SetMovement(name, MovementType.Standard));
         ImGui.SameLine(0, 18 * S);
-        if (ImGui.RadioButton("Legacy", preset.Movement == MovementType.Legacy))
+        if (Widgets.RadioButton("Legacy", preset.Movement == MovementType.Legacy))
             run(() => service.SetMovement(name, MovementType.Legacy));
         ImGui.EndDisabled();
 
         var current = data.Movement?.ToString() ?? "unknown";
         draw.AddText(new Vector2(left, y + (row * 2)), Theme.U32(Theme.Muted), $"The game is currently set to {current}.");
+
+        hud.Draw(preset, new Vector2(left, y + (row * 2) + ImGui.GetTextLineHeight() + (10 * S)));
     }
 
     private static string Binds(int count) => count == 1 ? "1 bind differs" : $"{count} binds differ";

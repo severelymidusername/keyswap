@@ -40,14 +40,16 @@ public sealed class Plugin : IDalamudPlugin
                                      overwriteAccepted: () => config.OverwriteAccepted,
                                      backupLimit: () => config.DeleteOldBackups ? config.BackupsToKeep : null,
                                      current: new CurrentPreset(config.CurrentPresets, SaveConfig),
-                                     neverSave: () => config.NeverOverwriteGameFiles);
+                                     neverSave: () => config.NeverOverwriteGameFiles,
+                                     hud: new GameHud(Player, Log));
         var widgets = new Widgets(PluginInterface.UiBuilder);
         var data = new WindowData(service);
         header = new Header(PluginInterface.UiBuilder, widgets, data, service, Run);
         // Tabs appear in this order.
         IPage[] pages =
         {
-            new PresetsPage(widgets, data, service, Run),
+            new PresetsPage(widgets, data, service, Run,
+                            new HudSection(service, Run, () => config.NeverOverwriteGameFiles)),
             new AutomationPage(widgets, data, config, new Jobs(Data, Textures), SaveConfig),
             new BackupsPage(widgets, data, service, store, Run),
             new SettingsPage(config, SaveConfig),

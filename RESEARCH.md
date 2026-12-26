@@ -56,7 +56,12 @@ First in-game run (2026-12-24): reported working. The items below were not confi
 3. `SaveFile(true)` updates `KEYBIND.DAT` and the binds survive a restart.
 4. Gamepad binds apply the same way.
 
-## HUD layouts (investigated 2026-12-24, nothing implemented or tested)
+## HUD layouts (investigated 2026-12-24, implemented 2026-12-26, not yet tried in game)
+
+Read from the game's `ChangeHudLayout`: the active data set's entries start at `+0x9D48`, layout `n` is the 112
+entries from `n * 112` (36 bytes each), and the current layout is at `+0xDC48`, all as FFXIVClientStructs maps them.
+It accepts `0`-`3`, ends by calling `ApplyHudLayout` and marks `ADDON.DAT` as changed. `/hudlayout` calls it as
+`(index, false, true)`.
 
 - File: `ADDON.DAT` in the character's `FFXIV_CHR...` folder. It holds all four HUD layouts and also window positions,
   so replacing the whole file would move more than the HUD.

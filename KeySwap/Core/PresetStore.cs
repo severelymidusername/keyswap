@@ -23,6 +23,7 @@ public sealed class PresetStore
     };
 
     private const string DatSuffix = ".KEYBIND.DAT";
+    private const string AddonSuffix = ".ADDON.DAT";
     private const int DuplicateSearchDepth = 30;
 
     private readonly string presetDir;
@@ -88,11 +89,14 @@ public sealed class PresetStore
 
     /// <summary>
     /// Makes the newest backup hold this state, with a copy of <paramref name="datPath"/> if that file
-    /// exists. A recent backup of the very same state is renamed rather than duplicated, so switching
+    /// exists, and of <paramref name="addonPath"/> when the state includes HUD layouts. A recent backup of the very same state is renamed rather than duplicated, so switching
     /// back and forth does not pile up files. Returns the backup's path without the extension.
     /// </summary>
-    public string SaveBackup(KeybindSet set, string? datPath = null)
+    public string SaveBackup(KeybindSet set, string? datPath = null, string? addonPath = null)
     {
+        var addon = set.Hud != null && addonPath != null && File.Exists(addonPath)
+            ? File.ReadAllBytes(addonPath)
+            : null;
         var dat = datPath != null && File.Exists(datPath) ? File.ReadAllBytes(datPath) : null;
         var path = Unique(BackupDir, $"backup-{Stamp(set.CreatedUtc)}", ".json");
         var stem = path[..^".json".Length];
@@ -103,11 +107,19 @@ public sealed class PresetStore
             File.Move(old, path);
             if (dat != null)
                 File.Move(oldStem + DatSuffix, stem + DatSuffix);
+            // ADDON.DAT changes with every window move, so the newest copy replaces the old one.
+            if (addon != null || !File.Exists(oldStem + AddonSuffix))
+                File.Delete(oldStem + AddonSuffix);
+            else
+                File.Move(oldStem + AddonSuffix, stem + AddonSuffix);
         }
         else if (dat != null)
         {
             File.WriteAllBytes(stem + DatSuffix, dat);
         }
+
+        if (addon != null)
+            File.WriteAllBytes(stem + AddonSuffix, addon);
 
         File.WriteAllText(path, JsonSerializer.Serialize(set, Json));
         // Read it back: a backup that cannot be loaded is no backup.
@@ -129,7 +141,8 @@ public sealed class PresetStore
             {
                 var other = Read(path);
                 if (other.CharacterId == set.CharacterId && other.Movement == set.Movement
-                    && other.GameVersion == set.GameVersion && other.Binds.SequenceEqual(set.Binds))
+                    && other.GameVersion == set.GameVersion && other.Binds.SequenceEqual(set.Binds)
+                    && (set.Hud == null ? other.Hud == null : set.Hud.Same(other.Hud)))
                     return path;
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException)
@@ -143,7 +156,7 @@ public sealed class PresetStore
 
     /// <summary>
     /// Permanently deletes all but the newest <paramref name="keep"/> backups of one character, with their
-    /// KEYBIND.DAT copies. Other characters' backups, old preset copies and unreadable files are left alone.
+    /// KEYBIND.DAT and ADDON.DAT copies. Other characters' backups, old preset copies and unreadable files are left alone.
     /// </summary>
     public void PruneBackups(ulong characterId, int keep)
     {
@@ -161,20 +174,25 @@ public sealed class PresetStore
                 continue;
             }
 
-            File.Delete(path[..^".json".Length] + DatSuffix);
-            File.Delete(path);
+            Delete(path);
         }
     }
 
-    /// <summary>Permanently deletes one backup and its KEYBIND.DAT copy.</summary>
+    /// <summary>Permanently deletes one backup and its copies of the game's files.</summary>
     public void DeleteBackup(string fileName)
     {
         var name = Path.GetFileName(fileName);
         if (!name.StartsWith("backup-", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal))
             throw new ArgumentException($"\"{fileName}\" is not a backup.");
 
-        var path = Path.Combine(BackupDir, name);
-        File.Delete(path[..^".json".Length] + DatSuffix);
+        Delete(Path.Combine(BackupDir, name));
+    }
+
+    private static void Delete(string path)
+    {
+        var stem = path[..^".json".Length];
+        File.Delete(stem + DatSuffix);
+        File.Delete(stem + AddonSuffix);
         File.Delete(path);
     }
 

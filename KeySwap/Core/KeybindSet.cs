@@ -33,5 +33,11 @@ public sealed class KeybindSet
     /// </summary>
     public MovementType? Movement { get; set; }
 
+    /// <summary>
+    /// On a preset: HUD Layout Overwrite, null when it is off. On a backup: the layouts to put back,
+    /// recorded only when the load was about to change them.
+    /// </summary>
+    public HudSettings? Hud { get; set; }
+
     public List<KeybindEntry> Binds { get; set; } = new();
 }

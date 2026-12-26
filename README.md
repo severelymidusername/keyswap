@@ -80,6 +80,24 @@ Each preset card has an **Advanced settings** arrow.
   **Standard** or **Legacy**, whichever is chosen for that preset. No other game setting is touched.
   Unticked (the default), movement is left alone. If a load changed it, restoring that backup changes it back.
 
+## HUD Layout Overwrite (experimental)
+
+**This replaces HUD layouts you have set up.** It is off for every preset until you tick **Apply HUD layouts**
+under **Advanced settings**, and it has not been tried across game patches. Unticked, a preset keeps its stored
+layouts without applying them.
+
+- **Layouts 1-4:** ticking one stores what it holds now; unticking drops it. Loading the preset overwrites the
+  ticked layouts with the stored copies. **Store current HUD layouts** updates the ticked ones.
+- **Then switch to:** optionally shows one of the four layouts after loading. The default is **Don't switch**.
+- Job presets apply it too, so HUD edits made since you stored a layout are replaced on a job change.
+- Before any HUD change, all four layouts, the one on screen and a copy of `ADDON.DAT` are backed up.
+  **Restore** and **Undo load** put the layouts back.
+- Nothing is loaded while the game's HUD Layout editor is open. Layouts stored before a game patch are skipped
+  until you store them again.
+- With **Never overwrite game files** on, HUD layouts are not applied at all. Storing them still works.
+
+Hotbar shapes, job gauges and minimap settings may not be part of a stored layout.
+
 ## Automation
 
 On the **Automation** tab, link a job to a preset under **Job presets**. Switching to that job loads the preset,
@@ -111,7 +129,7 @@ Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
 
 - `presets\`: your presets.
 - `backups\`: the binds from before every load, each with a copy of `KEYBIND.DAT`, plus overwritten
-  and deleted presets. **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
+  and deleted presets (backups made before a HUD change also copy `ADDON.DAT`). **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
   after a load makes a backup, that character's backups beyond the newest N are permanently deleted. Untick it
   to keep them all. Old preset copies are never deleted. The trash icon on the **Backups** tab permanently
   deletes a single backup, after asking.

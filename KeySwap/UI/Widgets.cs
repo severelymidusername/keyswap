@@ -26,6 +26,71 @@ internal sealed class Widgets
         ImGui.PopStyleColor();
     }
 
+    // Use these rather than ImGui's own, which are as tall as a text field and look made for touch.
+    public static bool Checkbox(string label, ref bool value)
+    {
+        if (!Toggle(label, value, round: false)) return false;
+        value = !value;
+        return true;
+    }
+
+    public static bool RadioButton(string label, bool selected) => Toggle(label, selected, round: true);
+
+    /// <summary>
+    /// A box or circle the height of the text, in a row as tall as other controls so that they line up.
+    /// The label can be clicked too.
+    /// </summary>
+    private static bool Toggle(string label, bool selected, bool round)
+    {
+        var text = label.Split("##")[0];
+        var size = ImGui.GetTextLineHeight();
+        var gap = 7 * S;
+        var height = ImGui.GetFrameHeight();
+        var origin = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton(label, new Vector2(size + gap + ImGui.CalcTextSize(text).X, height));
+        var fill = Theme.U32(ImGui.IsItemHovered() ? Theme.CardHover : Theme.Card);
+
+        // GetColorU32 applies the disabled fade, and Text picks up a colour pushed by the caller.
+        var draw = ImGui.GetWindowDrawList();
+        var min = origin + new Vector2(0, (height - size) / 2);
+        var center = min + new Vector2(size / 2);
+        var edge = Theme.U32(Theme.Outline);
+        var mark = Theme.U32(Theme.Accent);
+        if (round)
+        {
+            draw.AddCircleFilled(center, size / 2, fill, 20);
+            draw.AddCircle(center, size / 2, edge, 20, 1.2f * S);
+            if (selected)
+                draw.AddCircleFilled(center, size * 0.25f, mark, 16);
+        }
+        else
+        {
+            draw.AddRectFilled(min, min + new Vector2(size), fill, 4 * S);
+            draw.AddRect(min, min + new Vector2(size), edge, 4 * S, ImDrawFlags.None, 1.2f * S);
+            if (selected)
+            {
+                var corner = min + (new Vector2(0.43f, 0.72f) * size);
+                draw.AddLine(min + (new Vector2(0.22f, 0.50f) * size), corner, mark, 2 * S);
+                draw.AddLine(corner, min + (new Vector2(0.79f, 0.29f) * size), mark, 2 * S);
+            }
+        }
+
+        draw.AddText(new Vector2(min.X + size + gap, min.Y), ImGui.GetColorU32(ImGuiCol.Text), text);
+        return clicked;
+    }
+
+    public static void PushOutline()
+    {
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1.2f * S);
+        ImGui.PushStyleColor(ImGuiCol.Border, Theme.Outline);
+    }
+
+    public static void PopOutline()
+    {
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
+    }
+
     /// <summary>A title for a group of controls, with a rule under it.</summary>
     public static void Heading(string title)
     {

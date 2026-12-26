@@ -15,6 +15,9 @@ public sealed record Outcome(bool Ok, string Message, bool Quiet = false)
     /// </summary>
     public Func<bool>? Written { get; init; }
 
+    /// <summary>A load that found nothing to change.</summary>
+    public bool Unchanged { get; init; }
+
     /// <summary>What to report if the file is never written.</summary>
     public Outcome? IfNotWritten { get; init; }
 
@@ -43,8 +46,6 @@ public sealed record Outcome(bool Ok, string Message, bool Quiet = false)
 /// <summary>The save, load and restore operations. Call from the game's framework thread.</summary>
 public sealed class KeySwapService
 {
-    private const string AlreadyActive = " is already active.";
-
     private readonly IGameKeybinds game;
     private readonly PresetStore store;
     private readonly Func<DateTime> clock;
@@ -52,13 +53,15 @@ public sealed class KeySwapService
     private readonly Func<int?> backupLimit;
     private readonly CurrentPreset current;
     private readonly Func<bool> neverSave;
+    private readonly IGameHud? hud;
 
     // Character id to the backup file holding the binds from before that character's last preset load.
     private readonly Dictionary<ulong, string> undo = new();
 
     public KeySwapService(IGameKeybinds game, PresetStore store, Func<DateTime>? clock = null,
                           Func<bool>? overwriteAccepted = null, Func<int?>? backupLimit = null,
-                          CurrentPreset? current = null, Func<bool>? neverSave = null)
+                          CurrentPreset? current = null, Func<bool>? neverSave = null,
+                          IGameHud? hud = null)
     {
         this.game = game;
         this.store = store;
@@ -67,10 +70,11 @@ public sealed class KeySwapService
         this.backupLimit = backupLimit ?? (() => null);
         this.current = current ?? new CurrentPreset();
         this.neverSave = neverSave ?? (() => false);
+        this.hud = hud;
     }
 
     /// <summary>True when a load would not be refused for the state the game is in.</summary>
-    public bool CanLoadNow => game.Unavailable == null && !game.IsKeybindWindowOpen;
+    public bool CanLoadNow => game.Unavailable == null && !game.IsKeybindWindowOpen && hud?.IsEditorOpen != true;
 
     public MovementType? CurrentMovement => game.Unavailable == null ? game.Movement : null;
 
@@ -97,7 +101,11 @@ public sealed class KeySwapService
         var set = KeybindApplier.Capture(game, clock());
         // Overwriting replaces the binds; the preset keeps its advanced settings.
         if (store.Exists(name))
-            set.Movement = store.LoadPreset(name).Movement;
+        {
+            var old = store.LoadPreset(name);
+            set.Movement = old.Movement;
+            set.Hud = old.Hud;
+        }
         store.SavePreset(name, set, overwrite);
         current.Set(game.CharacterId, name);
         return new Outcome(true, $"Saved preset \"{name}\".");
@@ -112,11 +120,65 @@ public sealed class KeySwapService
         return new Outcome(true, $"Updated preset \"{name}\".", true);
     });
 
+    /// <summary>Turns a preset's HUD Layout Overwrite on or off. Its stored layouts are kept either way.</summary>
+    public Outcome SetHudEnabled(string name, bool enabled) => EditHud(name, false, settings =>
+    {
+        settings.Enabled = enabled;
+        return new Outcome(true, $"Updated preset \"{name}\".", true);
+    });
+
+    /// <summary>
+    /// Ticking a layout stores what it holds now; unticking drops it from the preset.
+    /// </summary>
+    public Outcome SetHudSlot(string name, int slot, bool include) => EditHud(name, include, settings =>
+    {
+        settings.Layouts.RemoveAll(l => l.Slot == slot);
+        if (include)
+            settings.Layouts.Add(Hud.Capture(hud!, slot, game.GameVersion));
+        settings.Layouts.Sort((a, b) => a.Slot - b.Slot);
+        return new Outcome(true, $"Updated preset \"{name}\".", true);
+    });
+
+    /// <summary>Replaces the stored copy of every ticked layout with what the game holds now.</summary>
+    public Outcome StoreHud(string name) => EditHud(name, true, settings =>
+    {
+        if (settings.Layouts.Count == 0) return new Outcome(false, "Tick a HUD layout first.");
+        settings.Layouts = settings.Layouts.Select(l => Hud.Capture(hud!, l.Slot, game.GameVersion)).ToList();
+        return new Outcome(true, $"Stored the current HUD layouts in \"{name}\".");
+    });
+
+    /// <summary>Sets the layout a preset switches to; null means leave the screen as it is.</summary>
+    public Outcome SetHudSwitch(string name, int? slot) => EditHud(name, false, settings =>
+    {
+        settings.SwitchTo = slot;
+        return new Outcome(true, $"Updated preset \"{name}\".", true);
+    });
+
+    /// <param name="reads">Whether the edit copies layouts out of the game.</param>
+    private Outcome EditHud(string name, bool reads, Func<HudSettings, Outcome> edit) => Guard(() =>
+    {
+        if (reads)
+        {
+            if (game.Unavailable is { } why) return new Outcome(false, why);
+            if (hud == null) return new Outcome(false, "HUD layouts are not available.");
+            if (hud.Unavailable is { } unavailable) return new Outcome(false, unavailable);
+            if (hud.IsEditorOpen) return new Outcome(false, "Close the game's HUD Layout editor first.");
+        }
+
+        var set = store.LoadPreset(name);
+        var settings = set.Hud ?? new HudSettings();
+        var outcome = edit(settings);
+        if (!outcome.Ok) return outcome;
+        set.Hud = settings.IsEmpty ? null : settings;
+        store.SavePreset(name, set, true);
+        return outcome;
+    });
+
     /// <param name="automatic">Stay silent if the preset is already active.</param>
     public Outcome LoadPreset(string name, bool automatic = false) => Guard(() =>
     {
         var outcome = Apply(store.LoadPreset(name), $"preset \"{name}\"", name);
-        return automatic && outcome.Ok && outcome.Written == null && outcome.Message.EndsWith(AlreadyActive)
+        return automatic && outcome.Unchanged
             ? outcome with { Quiet = true }
             : outcome;
     });
@@ -138,7 +200,8 @@ public sealed class KeySwapService
             {
                 var set = store.LoadBackup(file);
                 return KeybindApplier.CountDifferences(KeybindApplier.Resolve(set, game, out _), game) > 0
-                    || (set.Movement != null && set.Movement != game.Movement);
+                    || (set.Movement != null && set.Movement != game.Movement)
+                    || (!neverSave() && PlanHud(set.Hud)?.Changes == true);
             }
             catch (Exception)
             {
@@ -198,7 +261,14 @@ public sealed class KeySwapService
                     ? KeybindApplier.CountDifferences(KeybindApplier.Resolve(set, game, out _), game)
                     : null;
                 var movementDiffers = set.Movement != null && game.Unavailable == null && set.Movement != game.Movement;
-                result.Add(new PresetInfo(name, set.CreatedUtc, differences, true, set.Movement, movementDiffers));
+                // While HUD changes are not applied, they do not count against a preset being in use.
+                var plan = PlanHud(set.Hud);
+                result.Add(new PresetInfo(name, set.CreatedUtc, differences, true, set.Movement, movementDiffers)
+                {
+                    Hud = set.Hud,
+                    HudDiffers = !neverSave() && plan?.Changes == true,
+                    HudStale = set.Hud?.Layouts.Any(l => l.GameVersion != game.GameVersion) == true,
+                });
             }
             catch (Exception)
             {
@@ -228,7 +298,8 @@ public sealed class KeySwapService
             try
             {
                 var set = store.LoadBackup(file);
-                result.Add(new BackupInfo(file, set.CreatedUtc, set.CharacterId == game.CharacterId, true, set.Movement));
+                result.Add(new BackupInfo(file, set.CreatedUtc, set.CharacterId == game.CharacterId, true, set.Movement,
+                                          set.Hud != null));
             }
             catch (Exception)
             {
@@ -262,17 +333,40 @@ public sealed class KeySwapService
                 movement = wanted;
         }
 
-        if (changes == 0 && movement == null)
+        // HUD changes are worked out up front, so that the backup below holds what they will replace.
+        var hudPlan = default(HudPlan);
+        var hudNote = string.Empty;
+        if (set.Hud is { Enabled: true })
+        {
+            if (neverSave())
+                hudNote = " HUD layouts were left alone: \"Never overwrite game files\" is on.";
+            else if (hud == null || hud.Unavailable != null)
+                hudNote = $" HUD layouts were left alone. {hud?.Unavailable}";
+            else if (hud.IsEditorOpen)
+                return new Outcome(false, "Close the game's HUD Layout editor first.");
+            else
+            {
+                hudPlan = PlanHud(set.Hud)!;
+                if (hudPlan.Stale > 0)
+                    hudNote = " HUD layouts stored before a game patch were skipped. Store them again.";
+                if (!hudPlan.Changes)
+                    hudPlan = null;
+            }
+        }
+
+        if (changes == 0 && movement == null && hudPlan == null)
         {
             current.Set(game.CharacterId, preset);
-            return new Outcome(true, $"The {what}{AlreadyActive}");
+            return new Outcome(true, $"The {what} is already active.{hudNote}") { Unchanged = true };
         }
 
         // Back up before touching anything. An exception here aborts the load.
         var before = KeybindApplier.Capture(game, clock(), game.CharacterId);
         if (movement != null)
             before.Movement = previousMovement;
-        var backupFile = Path.GetFileName(store.SaveBackup(before, game.KeybindFilePath)) + ".json";
+        if (hudPlan != null)
+            before.Hud = Hud.Snapshot(hud!, game.GameVersion);
+        var backupFile = Path.GetFileName(store.SaveBackup(before, game.KeybindFilePath, hud?.FilePath)) + ".json";
         Prune(before.CharacterId);
 
         try
@@ -280,6 +374,8 @@ public sealed class KeySwapService
             var failed = KeybindApplier.Apply(target, game);
             if (failed.Count > 0)
                 return RollBack(before, $"{failed.Count} binds did not take (first id {failed.Min()}).");
+            if (hudPlan != null && !Hud.Apply(hudPlan, hud!))
+                return RollBack(before, "A HUD layout did not take.");
         }
         catch (Exception ex)
         {
@@ -293,7 +389,7 @@ public sealed class KeySwapService
         else
             undo.Remove(game.CharacterId);
 
-        var note = skipped > 0 ? $" {skipped} unknown actions were skipped." : string.Empty;
+        var note = (skipped > 0 ? $" {skipped} unknown actions were skipped." : string.Empty) + hudNote;
         var saved = true;
         var detail = string.Empty;
         Func<bool>? written = null;
@@ -308,6 +404,30 @@ public sealed class KeySwapService
             {
                 saved = false;
                 detail = ex.Message;
+            }
+        }
+
+        var hudSaved = true;
+        if (hudPlan != null)
+        {
+            Func<bool>? hudWritten = null;
+            string hudDetail;
+            try
+            {
+                hudSaved = hud!.TrySave(out hudWritten, out hudDetail);
+            }
+            catch (Exception ex)
+            {
+                hudSaved = false;
+                hudDetail = ex.Message;
+            }
+
+            if (!hudSaved)
+                note += $" The HUD change was NOT saved to disk: {hudDetail}";
+            if (hudWritten != null)
+            {
+                var keybindsWritten = written;
+                written = keybindsWritten == null ? hudWritten : () => keybindsWritten() && hudWritten();
             }
         }
 
@@ -328,16 +448,20 @@ public sealed class KeySwapService
                 : $" Movement type set to {type}.";
         }
 
-        var loaded = $"Loaded {what} ({changes} bind changes)";
+        var hudPart = hudPlan == null ? string.Empty : ", HUD layout changes";
+        var loaded = $"Loaded {what} ({changes} bind changes{hudPart})";
         if (!saved)
             return new Outcome(false, $"{loaded} for now, but it was NOT saved to disk: {detail}{note}");
 
-        var kept = changes == 0 ? string.Empty : sessionOnly ? " until the game closes" : " and saved";
-        return new Outcome(!movementFailed, $"{loaded}{kept}.{note}")
+        var kept = changes == 0 && hudPlan == null ? string.Empty
+            : sessionOnly ? " until the game closes"
+            : hudSaved ? " and saved" : string.Empty;
+        var files = hudPlan == null ? "KEYBIND.DAT was" : changes == 0 ? "ADDON.DAT was" : "KEYBIND.DAT and ADDON.DAT were";
+        return new Outcome(!movementFailed && hudSaved, $"{loaded}{kept}.{note}")
         {
             Written = written,
             IfNotWritten = written == null ? null : new Outcome(false,
-                $"{loaded}, but KEYBIND.DAT was not seen to change, so it may not survive a restart.{note}"),
+                $"{loaded}, but {files} not seen to change, so it may not survive a restart.{note}"),
         };
     }
 
@@ -354,12 +478,46 @@ public sealed class KeySwapService
         }
     }
 
+    private HudPlan? PlanHud(HudSettings? settings)
+        => settings is { Enabled: true } && hud is { Unavailable: null } && game.Unavailable == null
+            ? Hud.Plan(settings, hud, game.GameVersion)
+            : null;
+
+    /// <summary>
+    /// Puts back what a failed load changed. The HUD and the keybinds are restored separately, so that an
+    /// error in one does not stop the other, and nothing is thrown.
+    /// </summary>
     private Outcome RollBack(KeybindSet before, string reason)
     {
-        var left = KeybindApplier.Apply(KeybindApplier.Resolve(before, game, out _), game);
-        return new Outcome(false, left.Count == 0
-            ? $"Load failed, your previous binds are back. {reason}"
-            : $"Load failed and {left.Count} binds could not be put back. Nothing was saved to disk, so restarting the game restores them. {reason}");
+        if (before.Hud != null)
+        {
+            var restored = false;
+            try
+            {
+                restored = Hud.Apply(Hud.Plan(before.Hud, hud!, game.GameVersion), hud!);
+            }
+            catch (Exception)
+            {
+                // Reported below.
+            }
+
+            if (!restored)
+                reason += " The HUD layouts could not be put back; the backup has a copy of ADDON.DAT.";
+        }
+
+        try
+        {
+            var left = KeybindApplier.Apply(KeybindApplier.Resolve(before, game, out _), game);
+            if (left.Count == 0)
+                return new Outcome(false, $"Load failed, your previous binds are back. {reason}");
+            return new Outcome(false,
+                $"Load failed and {left.Count} binds could not be put back. Nothing was saved to disk, so restarting the game restores them. {reason}");
+        }
+        catch (Exception ex)
+        {
+            return new Outcome(false,
+                $"Load failed and the binds could not be put back ({ex.Message}). Nothing was saved to disk, so restarting the game restores them. {reason}");
+        }
     }
 
     private static Outcome Guard(Func<Outcome> action)

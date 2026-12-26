@@ -44,6 +44,8 @@ save a preset, change a bind, load the preset, and confirm it still holds after 
 - `Game/GameKeybinds.cs` finds the game's keybind save object at a hand-found offset and checks its file name is
   `KEYBIND.DAT` before every save. Never remove or loosen that check; a patch can move the offset.
 - Keybinds `0x14C` and `0x14D` mirror to `0x0C` and `0x0D`, so the latter two are written last.
+- HUD Layout Overwrite is destructive and experimental. Every HUD change is backed up first, layouts stored under
+  another game version are skipped, and it is skipped entirely under "Never overwrite game files".
 - Presets store each action's `InputId` name as well as its number, so they survive renumbering.
 
 ## Releasing

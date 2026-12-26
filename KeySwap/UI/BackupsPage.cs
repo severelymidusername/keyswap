@@ -48,6 +48,8 @@ internal sealed class BackupsPage : IPage
                 : backup.ThisCharacter ? "This character" : "Another character";
             if (backup.Movement is { } movement)
                 detail += $", restores {movement}";
+            if (backup.Hud)
+                detail += backup.Movement == null ? ", restores HUD" : ", HUD";
             var title = backup.CreatedUtc == null ? backup.File : Widgets.Format(backup.CreatedUtc);
             var (actions, end) = Widgets.BeginCard(title, detail, backup.Readable ? Theme.Muted : Theme.Danger, null, buttons);
 

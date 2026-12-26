@@ -20,7 +20,7 @@ internal sealed class SettingsPage : IPage
     {
         Widgets.Heading("Game files");
         var never = config.NeverOverwriteGameFiles;
-        if (ImGui.Checkbox("Never overwrite game files", ref never))
+        if (Widgets.Checkbox("Never overwrite game files", ref never))
         {
             config.NeverOverwriteGameFiles = never;
             save();
@@ -28,12 +28,13 @@ internal sealed class SettingsPage : IPage
 
         Widgets.Muted("The keybind file is not written to disk, so changes need to be applied every time the game is "
                       + "opened. Saving in the game's own Keybind window still writes them, and the game saves the "
-                      + "movement type itself.");
+                      + "movement type itself. HUD layouts are not applied while this is on; storing them in "
+                      + "presets still works.");
 
         ImGui.Spacing();
         Widgets.Heading("Automation");
         var show = config.ShowCraftersAndGatherers;
-        if (ImGui.Checkbox("Show Crafters & Gatherers in Automation Selection", ref show))
+        if (Widgets.Checkbox("Show Crafters & Gatherers in Automation Selection", ref show))
         {
             config.ShowCraftersAndGatherers = show;
             save();
@@ -42,14 +43,14 @@ internal sealed class SettingsPage : IPage
         ImGui.Spacing();
         Widgets.Heading("Window and chat");
         var hideUndo = config.HideUndoButton;
-        if (ImGui.Checkbox("Always hide the \"Undo load\" button", ref hideUndo))
+        if (Widgets.Checkbox("Always hide the \"Undo load\" button", ref hideUndo))
         {
             config.HideUndoButton = hideUndo;
             save();
         }
 
         var hideChat = config.HideChatMessages;
-        if (ImGui.Checkbox("Hide KeySwap's chat messages", ref hideChat))
+        if (Widgets.Checkbox("Hide KeySwap's chat messages", ref hideChat))
         {
             config.HideChatMessages = hideChat;
             save();
@@ -58,7 +59,7 @@ internal sealed class SettingsPage : IPage
         ImGui.Spacing();
         Widgets.Heading("Backups");
         var prune = config.DeleteOldBackups;
-        if (ImGui.Checkbox("Delete old backups, always keep", ref prune))
+        if (Widgets.Checkbox("Delete old backups, always keep", ref prune))
         {
             config.DeleteOldBackups = prune;
             save();
