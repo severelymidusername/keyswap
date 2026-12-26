@@ -7,9 +7,15 @@ internal sealed class SettingsPage : IPage
 {
     private readonly Configuration config;
     private readonly Action save;
+    private readonly Func<int, int> backupsBeyond;
 
-    public SettingsPage(Configuration config, Action save)
+    // A change that would delete backups, shown with a warning until it is confirmed.
+    private (bool Prune, int Keep)? pending;
+    private int pendingDeletes;
+
+    public SettingsPage(Configuration config, Action save, Func<int, int> backupsBeyond)
     {
+        this.backupsBeyond = backupsBeyond;
         this.config = config;
         this.save = save;
     }
@@ -68,22 +74,51 @@ internal sealed class SettingsPage : IPage
 
         ImGui.Spacing();
         Widgets.Heading("Backups");
-        var prune = config.DeleteOldBackups;
+        BackupLimit();
+        Widgets.Muted("Counted per character. Older backups are permanently deleted the next time a load makes one.");
+    }
+
+    private void BackupLimit()
+    {
+        var prune = pending?.Prune ?? config.DeleteOldBackups;
         if (Widgets.Checkbox("Delete old backups, always keep", ref prune))
-        {
-            config.DeleteOldBackups = prune;
-            save();
-        }
+            Change(prune, pending?.Keep ?? config.BackupsToKeep);
 
         ImGui.SameLine();
         ImGui.SetNextItemWidth(110 * Theme.Scale);
-        var keep = config.BackupsToKeep;
+        var keep = pending?.Keep ?? config.BackupsToKeep;
         if (ImGui.InputInt("##keep", ref keep, 1))
-        {
-            config.BackupsToKeep = Math.Clamp(keep, 1, 999);
-            save();
-        }
+            Change(pending?.Prune ?? config.DeleteOldBackups, Math.Clamp(keep, 1, 999));
 
-        Widgets.Muted("Counted per character. Older backups are permanently deleted the next time a load makes one.");
+        if (pending is not { } change) return;
+        var backups = pendingDeletes == 1 ? "1 existing backup is" : $"{pendingDeletes} existing backups are";
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Caution);
+        ImGui.TextWrapped($"{backups} beyond a limit of {change.Keep}, and will be permanently deleted as loads "
+                          + "make new ones.");
+        ImGui.PopStyleColor();
+        if (ImGui.Button($"Keep only {change.Keep}"))
+            Apply(change.Prune, change.Keep);
+        ImGui.SameLine();
+        if (ImGui.Button("Cancel"))
+            pending = null;
+    }
+
+    /// <summary>Saves straight away unless the change would put existing backups up for deletion.</summary>
+    private void Change(bool prune, int keep)
+    {
+        var lower = prune && (!config.DeleteOldBackups || keep < config.BackupsToKeep);
+        pendingDeletes = lower ? backupsBeyond(keep) : 0;
+        if (pendingDeletes > 0)
+            pending = (prune, keep);
+        else
+            Apply(prune, keep);
+    }
+
+    private void Apply(bool prune, int keep)
+    {
+        config.DeleteOldBackups = prune;
+        config.BackupsToKeep = keep;
+        pending = null;
+        save();
     }
 }

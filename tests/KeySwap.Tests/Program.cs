@@ -388,6 +388,63 @@ try
 
     {
         var game = new FakeGame();
+        var hud = new FakeHud();
+        var store = new PresetStore(Path.Combine(root, "preview"));
+        var service = new KeySwapService(game, store, hud: hud);
+        hud.Fill(0, 10);
+        game.Fill(1);
+        service.SavePreset("a", false);
+        service.SetHudSlot("a", 0, true);
+        service.SetHudEnabled("a", true);
+        hud.Fill(0, 11);
+        game.Fill(2);
+        service.LoadPreset("a");
+        var preview = service.PreviewUndo();
+        Check(preview is { Binds: > 0, Layouts.Count: 1 } && preview.Layouts[0] is { Slot: 0, Elements: > 0 }
+              && preview.Lines().Count >= 2, "undo says how much it would change");
+        Check(store.CountBeyond(1) == 0, "one backup is within a limit of one");
+        game.Fill(3);
+        service.LoadPreset("a");
+        Check(store.CountBeyond(1) == 1 && store.CountBeyond(2) == 0, "backups beyond a limit are counted");
+    }
+
+    {
+        var game = new FakeGame();
+        var store = new PresetStore(Path.Combine(root, "spare"));
+        var service = new KeySwapService(game, store, backupLimit: () => 1);
+        game.Fill(1);
+        service.SavePreset("a", false);
+        game.Fill(2);
+        service.LoadPreset("a");
+        var oldest = store.ListBackups()[0];
+        game.Fill(3);
+        Check(service.RestoreBackup(oldest).Ok && store.ListBackups().Contains(oldest),
+              "the backup being restored is not pruned");
+    }
+
+    foreach (var byCommand in new[] { false, true })
+    {
+        var game = new FakeGame();
+        var hud = new FakeHud();
+        var service = new KeySwapService(game, new PresetStore(Path.Combine(root, "undoslots" + byCommand)), hud: hud);
+        hud.Fill(0, 10);
+        service.SavePreset("a", false);
+        service.SetHudSlot("a", 0, true);
+        service.SetHudEnabled("a", true);
+        hud.Fill(0, 11);
+        var before = hud.ReadSlot(0);
+        service.LoadPreset("a");
+        hud.Fill(1, 22);
+        var edited = hud.ReadSlot(1);
+        var preview = service.PreviewUndo();
+        var undone = byCommand ? service.RestoreLatest() : service.UndoLoad();
+        Check(preview is { Layouts.Count: 1 } && undone.Ok && hud.ReadSlot(0).SequenceEqual(before)
+              && hud.ReadSlot(1).SequenceEqual(edited),
+              $"{(byCommand ? "restore" : "undo")} only puts back the layouts the load replaced");
+    }
+
+    {
+        var game = new FakeGame();
         var store = new PresetStore(Path.Combine(root, "sessiononly"));
         var never = true;
         var service = new KeySwapService(game, store, neverSave: () => never);

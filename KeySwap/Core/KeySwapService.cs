@@ -59,8 +59,9 @@ public sealed class KeySwapService
     // Characters whose restore point for this run of the game is in place.
     private readonly HashSet<ulong> started = new();
 
-    // Character id to the backup file holding the binds from before that character's last preset load.
-    private readonly Dictionary<ulong, string> undo = new();
+    // Character id to the backup file holding the binds from before that character's last preset load,
+    // and the HUD layouts that load replaced.
+    private readonly Dictionary<ulong, (string File, int[] Slots)> undo = new();
 
     public KeySwapService(IGameKeybinds game, PresetStore store, Func<DateTime>? clock = null,
                           Func<bool>? overwriteAccepted = null, Func<int?>? backupLimit = null,
@@ -228,7 +229,8 @@ public sealed class KeySwapService
             : outcome;
     });
 
-    public Outcome RestoreBackup(string fileName) => Guard(() => Apply(store.LoadBackup(fileName), "backup", null));
+    public Outcome RestoreBackup(string fileName)
+        => Guard(() => Apply(store.LoadBackup(fileName), "backup", null, restoring: fileName));
 
     /// <summary>
     /// True when a preset was loaded this session and putting back what was there before would
@@ -238,12 +240,12 @@ public sealed class KeySwapService
     {
         get
         {
-            if (!overwriteAccepted() || !CanLoadNow || !undo.TryGetValue(game.CharacterId, out var file))
+            if (!overwriteAccepted() || !CanLoadNow || !undo.TryGetValue(game.CharacterId, out var last))
                 return false;
 
             try
             {
-                var set = store.LoadBackup(file);
+                var set = LoadForUndo(last.File, last.Slots);
                 return KeybindApplier.CountDifferences(KeybindApplier.Resolve(set, game, out _), game) > 0
                     || (set.Movement != null && set.Movement != game.Movement)
                     || (!neverSave() && PlanHud(set.Hud)?.Changes == true);
@@ -255,9 +257,51 @@ public sealed class KeySwapService
         }
     }
 
-    public Outcome UndoLoad() => undo.TryGetValue(game.CharacterId, out var file)
-        ? RestoreBackup(file)
+    public int BackupsBeyond(int keep) => store.CountBeyond(keep);
+
+    /// <summary>What <see cref="UndoLoad"/> would change, or null if there is nothing to undo.</summary>
+    public RestorePreview? PreviewUndo()
+        => undo.TryGetValue(game.CharacterId, out var last)
+            ? Preview(() => LoadForUndo(last.File, last.Slots))
+            : null;
+
+    /// <returns>Null if the backup cannot be read, or nothing can be compared right now.</returns>
+    public RestorePreview? PreviewRestore(string fileName) => Preview(() => store.LoadBackup(fileName));
+
+    private RestorePreview? Preview(Func<KeybindSet> load)
+    {
+        try
+        {
+            if (game.Unavailable != null) return null;
+            var set = load();
+            var binds = KeybindApplier.CountDifferences(KeybindApplier.Resolve(set, game, out _), game);
+            MovementType? movement = set.Movement != null && set.Movement != game.Movement ? set.Movement : null;
+            var skipped = neverSave() && set.Hud is { Applies: true };
+            var plan = skipped ? null : PlanHud(set.Hud);
+            var layouts = plan?.Writes
+                              .Select(w => (w.Slot, Hud.DifferingElements(w.Data, hud!.ReadSlot(w.Slot))))
+                              .ToList()
+                          ?? new List<(int, int)>();
+            return new RestorePreview(binds, movement, layouts, plan?.SwitchTo, skipped);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Puts back what the last load changed: of the HUD, only the layouts it replaced.</summary>
+    public Outcome UndoLoad() => undo.TryGetValue(game.CharacterId, out var last)
+        ? Guard(() => Apply(LoadForUndo(last.File, last.Slots), "backup", null, restoring: last.File))
         : new Outcome(false, "There is no load to undo.");
+
+    // The backup holds all four layouts; the others may have been edited since the load.
+    private KeybindSet LoadForUndo(string file, int[] slots)
+    {
+        var set = store.LoadBackup(file);
+        set.Hud?.Layouts.RemoveAll(l => !slots.Contains(l.Slot));
+        return set;
+    }
 
     /// <summary>Restores the newest backup taken on the current character.</summary>
     public Outcome RestoreLatest() => Guard(() =>
@@ -266,7 +310,11 @@ public sealed class KeySwapService
         foreach (var file in store.ListBackups())
         {
             var set = store.LoadBackup(file);
-            if (set.CharacterId == game.CharacterId) return Apply(set, "backup", null);
+            if (set.CharacterId != game.CharacterId) continue;
+            // Straight after a load this is the same as undoing it.
+            if (undo.TryGetValue(game.CharacterId, out var last) && last.File == file)
+                return UndoLoad();
+            return Apply(set, "backup", null, restoring: file);
         }
 
         return new Outcome(false, "There is no backup for this character.");
@@ -286,7 +334,7 @@ public sealed class KeySwapService
         // A load whose backup is gone can no longer be undone.
         foreach (var (character, file) in undo.ToArray())
         {
-            if (file == fileName)
+            if (file.File == fileName)
                 undo.Remove(character);
         }
 
@@ -361,7 +409,7 @@ public sealed class KeySwapService
         return result;
     }
 
-    private Outcome Apply(KeybindSet set, string what, string? preset)
+    private Outcome Apply(KeybindSet set, string what, string? preset, string? restoring = null)
     {
         if (!overwriteAccepted())
             return new Outcome(false, "Open /keyswap and accept the overwrite notice first. Nothing was changed.");
@@ -421,7 +469,7 @@ public sealed class KeySwapService
         if (hudPlan != null)
             before.Hud = Hud.Snapshot(hud!, game.GameVersion, restoreLayouts: hudPlan.Writes.Count > 0);
         var backupFile = Path.GetFileName(store.SaveBackup(before, game.KeybindFilePath, hud?.FilePath)) + ".json";
-        Prune(before.CharacterId);
+        Prune(before.CharacterId, restoring);
 
         try
         {
@@ -439,7 +487,7 @@ public sealed class KeySwapService
         // The new binds are in place. A restored backup is not a preset, so it clears the marker.
         current.Set(game.CharacterId, preset);
         if (preset != null)
-            undo[game.CharacterId] = backupFile;
+            undo[game.CharacterId] = (backupFile, hudPlan?.Writes.Select(w => w.Slot).ToArray() ?? Array.Empty<int>());
         else
             undo.Remove(game.CharacterId);
 
@@ -521,12 +569,12 @@ public sealed class KeySwapService
         };
     }
 
-    private void Prune(ulong characterId)
+    private void Prune(ulong characterId, string? spare)
     {
         if (backupLimit() is not { } keep) return;
         try
         {
-            store.PruneBackups(characterId, keep);
+            store.PruneBackups(characterId, keep, spare);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

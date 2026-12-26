@@ -18,6 +18,8 @@ internal sealed class Footer
     private readonly Func<bool> hideUndo;
     private Outcome? status;
     private bool undoRunning;
+    // Worked out when the button is pressed, not every frame.
+    private string undoSummary = string.Empty;
 
     public Footer(Widgets widgets, WindowData data, KeySwapService service, Action<Func<Outcome>> run,
                   Func<bool> hideUndo)
@@ -63,12 +65,12 @@ internal sealed class Footer
         var size = new Vector2(ImGui.GetContentRegionAvail().X, UndoHeight * S);
         if (ImGui.Button("##undoLoad", size))
         {
-            undoRunning = true;
-            run(service.UndoLoad);
+            undoSummary = Widgets.Summary(service.PreviewUndo());
+            ImGui.OpenPopup("undo?");
         }
 
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Put back the binds from before the last load");
+            ImGui.SetTooltip("Put back what the last load changed");
 
         var min = ImGui.GetItemRectMin();
         var middle = min + (size / 2);
@@ -77,6 +79,12 @@ internal sealed class Footer
         var draw = ImGui.GetWindowDrawList();
         widgets.Icon(draw, FontAwesomeIcon.Undo, new Vector2(left + (7 * S), middle.Y), Theme.Accent);
         draw.AddText(new Vector2(left + (22 * S), middle.Y - (ImGui.GetTextLineHeight() / 2)), Theme.U32(Theme.Text), label);
+
+        Widgets.Confirm("undo?", "Undo the last load? This changes:", "Undo", () =>
+        {
+            undoRunning = true;
+            run(service.UndoLoad);
+        }, undoSummary);
     }
 
     private static float StatusWrapWidth() => ImGui.GetContentRegionAvail().X - (72 * S);

@@ -16,6 +16,7 @@ internal sealed class BackupsPage : IPage
     private readonly KeySwapService service;
     private readonly PresetStore store;
     private readonly Action<Func<Outcome>> run;
+    private string restoreSummary = string.Empty;
 
     public BackupsPage(Widgets widgets, WindowData data, KeySwapService service, PresetStore store,
                        Action<Func<Outcome>> run)
@@ -69,11 +70,14 @@ internal sealed class BackupsPage : IPage
             ImGui.BeginDisabled(!backup.Readable);
             if (ImGui.Button("Restore", new Vector2(restore, icon)))
             {
-                var file = backup.File;
-                run(() => service.RestoreBackup(file));
+                restoreSummary = Widgets.Summary(service.PreviewRestore(backup.File));
+                ImGui.OpenPopup("restore?");
             }
 
             ImGui.EndDisabled();
+            var chosen = backup.File;
+            Widgets.Confirm("restore?", "Restore this backup? This changes:", "Restore",
+                            () => run(() => service.RestoreBackup(chosen)), restoreSummary);
 
             if (backup.GameStart)
             {

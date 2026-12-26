@@ -205,9 +205,10 @@ public sealed class PresetStore
 
     /// <summary>
     /// Permanently deletes all but the newest <paramref name="keep"/> backups of one character, with their
-    /// KEYBIND.DAT and ADDON.DAT copies. Other characters' backups, old preset copies and unreadable files are left alone.
+    /// KEYBIND.DAT and ADDON.DAT copies. Other characters' backups, old preset copies and unreadable files are left alone,
+    /// as is <paramref name="spare"/>, the backup being restored.
     /// </summary>
-    public void PruneBackups(ulong characterId, int keep)
+    public void PruneBackups(ulong characterId, int keep, string? spare = null)
     {
         if (keep < 1) return;
         var kept = 0;
@@ -223,8 +224,29 @@ public sealed class PresetStore
                 continue;
             }
 
-            Delete(path);
+            if (file != spare)
+                Delete(path);
         }
+    }
+
+    /// <summary>How many existing backups <see cref="PruneBackups"/> would delete at this limit, over all characters.</summary>
+    public int CountBeyond(int keep)
+    {
+        var counts = new Dictionary<ulong, int>();
+        foreach (var file in ListBackups())
+        {
+            try
+            {
+                var id = Read(Path.Combine(BackupDir, file)).CharacterId;
+                counts[id] = counts.GetValueOrDefault(id) + 1;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException)
+            {
+                // Unreadable backups are never pruned.
+            }
+        }
+
+        return counts.Values.Sum(n => Math.Max(0, n - keep));
     }
 
     /// <summary>Permanently deletes one backup and its copies of the game's files.</summary>

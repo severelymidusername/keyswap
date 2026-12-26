@@ -61,7 +61,7 @@ public sealed class Plugin : IDalamudPlugin
                             () => config.AlwaysAllowLoad),
             new AutomationPage(widgets, data, config, new Jobs(Data, Textures), SaveConfig),
             new BackupsPage(widgets, data, service, store, Run),
-            new SettingsPage(config, SaveConfig),
+            new SettingsPage(config, SaveConfig, service.BackupsBeyond),
         };
         window = new MainWindow(widgets, data, header,
                                 new Footer(widgets, data, service, Run, () => config.HideUndoButton), pages,

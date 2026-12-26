@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using KeySwap.Core;
 
 namespace KeySwap.UI;
 
@@ -117,6 +118,11 @@ internal sealed class Widgets
 
     /// <summary>The popup opened with <c>ImGui.OpenPopup(id)</c> before something is replaced or deleted.</summary>
     /// <param name="consequence">What happens to the thing being replaced or deleted.</param>
+    /// <summary>The consequence text for undoing or restoring: what changes, counted.</summary>
+    public static string Summary(RestorePreview? preview)
+        => (preview == null ? "What would change cannot be worked out." : string.Join("\n", preview.Lines()))
+           + "\n\nYour current setup is backed up first.";
+
     public static void Confirm(string id, string question, string action, Action confirmed,
                                string consequence = "The old file is kept in the backup folder.")
     {

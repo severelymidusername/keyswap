@@ -114,6 +114,12 @@ public static class Hud
         return true;
     }
 
+    /// <summary>How many elements differ between two layouts, by the same rule as <see cref="Matches"/>.</summary>
+    public static int DifferingElements(byte[] a, byte[] b)
+        => Enumerable.Range(0, Math.Min(a.Length, b.Length) / ElementSize)
+                     .Count(i => !Matches(a.AsSpan(i * ElementSize, ElementSize).ToArray(),
+                                          b.AsSpan(i * ElementSize, ElementSize).ToArray()));
+
     /// <summary>
     /// Whether two layouts put the HUD in the same state. Padding and whether an element happens to be
     /// open right now are ignored.

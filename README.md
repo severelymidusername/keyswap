@@ -61,6 +61,10 @@ After a preset is loaded, an **Undo load** button appears at the bottom of the w
 plugin or game restarts; the backup stays on the **Backups** tab. Tick **Always hide the "Undo load" button**
 under **Settings** to never show it.
 
+**Undo load**, and **Restore** on the **Backups** tab, first list what would change, counted: keybinds, movement
+type and elements per HUD layout. Of the HUD, **Undo load** (and `/keyswap restore` right after a load) puts back
+only the layouts that load replaced. `/keyswap restore` does not ask.
+
 ## Card borders
 
 - **Green:** the preset matches your current binds (and its movement type, if it sets one).
@@ -152,7 +156,8 @@ Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
   copy of `KEYBIND.DAT`, plus overwritten
   and deleted presets (backups made before a HUD change also copy `ADDON.DAT`). **Delete old backups, always keep N** on the **Settings** tab is on by default with N = 5:
   after a load makes a backup, that character's backups beyond the newest N are permanently deleted. Untick it
-  to keep them all. Old preset copies are never deleted. The trash icon on the **Backups** tab permanently
+  to keep them all. Lowering the number, or ticking the box, warns first if that puts existing backups up for
+  deletion. The backup being restored is never pruned by that restore. Old preset copies are never deleted. The trash icon on the **Backups** tab permanently
   deletes a single backup, after asking.
 
 If something goes wrong beyond `/keyswap restore`, close the game and copy a `*.KEYBIND.DAT` backup over

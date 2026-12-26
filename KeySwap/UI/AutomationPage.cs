@@ -174,7 +174,13 @@ internal sealed class AutomationPage : IPage
         ImGui.GetWindowDrawList().AddImage(jobs.Icon(job.Id), iconMin, iconMin + new Vector2(icon));
 
         ImGui.SetCursorScreenPos(actions);
-        var remove = widgets.IconButton("remove", FontAwesomeIcon.Trash, button, Theme.Danger, "Remove");
+        var remove = false;
+        if (widgets.IconButton("remove", FontAwesomeIcon.Trash, button, Theme.Danger, "Remove"))
+            ImGui.OpenPopup("remove?");
+        Widgets.Confirm("remove?", $"Remove the job preset for {job.Name}?", "Remove", () => remove = true,
+                        command is { Command.Length: > 0 }
+                            ? "Its \"Run command after\" text is deleted too."
+                            : "The preset itself is kept.");
 
         var top = new Vector2(end.X, end.Y - extra);
         if (widgets.AdvancedFold(top, open) && !expanded.Remove(job.Id))
