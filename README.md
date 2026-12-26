@@ -88,7 +88,7 @@ up like other HUD changes, and is skipped under **Never overwrite game files**.
 
 ## HUD Layout Overwrite (experimental)
 
-**This replaces HUD layouts you have set up.** It is off for every preset until you tick **Apply HUD layouts**
+**This replaces HUD layouts you have set up.** It is off for every preset until you tick **Replace HUD layouts**
 under **Advanced settings**, and it has not been tried across game patches. Unticked, a preset keeps its stored
 layouts without applying them.
 
