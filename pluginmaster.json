@@ -3,7 +3,7 @@
     "Author": "severelymidusername",
     "Name": "KeySwap",
     "InternalName": "KeySwap",
-    "AssemblyVersion": "0.11.2.0",
+    "AssemblyVersion": "0.12.0.0",
     "Punchline": "Change keybinds on the fly!",
     "Description": "Save and load keybind presets whenever, wherever! Also supports automation on job change.",
     "ApplicableVersion": "any",
