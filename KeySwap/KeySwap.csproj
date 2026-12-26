@@ -1,12 +1,19 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.12.2.0</Version>
+    <Version>0.13.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Author>severelymidusername</Author>
     <RepoUrl>https://github.com/severelymidusername/keyswap</RepoUrl>
     <Name>KeySwap</Name>
     <Punchline>Change keybinds on the fly!</Punchline>
-    <Changelog>- "Apply HUD layouts" is now "Replace HUD layouts", to make clear that it overwrites your HUD layouts</Changelog>
+    <Changelog>Safety update:
+- A restore point from game start on the Backups tab
+- Undo load and Restore list what will change first
+- Undo load only puts back the HUD layouts that load replaced
+- Unticked HUD layouts keep their copy; storing over one asks first
+- Removing a job preset asks first
+- Warns before a backup limit deletes backups; a restore never prunes the backup it uses
+- New option: keep Load clickable on the active preset</Changelog>
     <Description>Save and load keybind presets whenever, wherever! Also supports automation on job change.</Description>
     <Tags>keybinds;hotkeys;presets</Tags>
   </PropertyGroup>

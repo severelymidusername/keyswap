@@ -36,7 +36,7 @@ internal sealed class SettingsPage : IPage
                       + "opened. Saving in the game's own Keybind window still writes them, and the game saves the "
                       + "movement type itself.");
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Caution);
-        ImGui.TextWrapped("Applying stored HUD layouts does NOT work while this is turned on. Storing them in your"
+        ImGui.TextWrapped("Applying stored HUD layouts does NOT work while this is turned on. Storing them in your "
                           + "presets still works.");
         ImGui.PopStyleColor();
 
