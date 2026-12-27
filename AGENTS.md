@@ -36,6 +36,7 @@ save a preset, change a bind, load the preset, and confirm it still holds after 
 | `KeySwap/Game/` | Everything that reads or writes the game |
 | `KeySwap/UI/` | The window. Each tab is an `IPage` listed in `Plugin.cs`; reuse `Widgets` and `Theme` |
 | `KeySwap/Plugin.cs` | Start-up, the `/keyswap` command, wiring |
+| `docs/` | How the game access works, and what to do after a patch |
 | `pluginmaster.json` | Custom repository entry, edited by hand |
 
 ## Do not break

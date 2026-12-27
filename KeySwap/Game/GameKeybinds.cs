@@ -16,7 +16,7 @@ namespace KeySwap.Game;
 internal sealed unsafe class GameKeybinds : IGameKeybinds
 {
     // UIInputData embeds the KEYBIND.DAT UserFileEvent here. FFXIVClientStructs does not map it;
-    // see RESEARCH.md. The file name is checked before every use in case a patch moves it.
+    // see docs/how-it-works.md. The file name is checked before every use in case a patch moves it.
     private const int SaveObjectOffset = 0x9D0;
     private const int FileNameOffset = 0x30;
 

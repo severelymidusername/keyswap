@@ -76,7 +76,7 @@ To run a Dalamud you built yourself, start the game without Dalamud and use `Dal
 
    The tests use a fake game. They cannot detect anything a patch changed.
 4. Run the in-game checks below with a Dev Plugin Location pointing at the new DLL.
-5. Release (below).
+5. Release, following **Releasing** in [AGENTS.md](../AGENTS.md#releasing).
 
 ## What can break
 
@@ -106,29 +106,10 @@ Back up `KEYBIND.DAT` first.
 3. Swap movement type: the label matches the game's Control Settings.
 4. Switch between two linked jobs.
 5. Open the Automation tab: all jobs have names, icons and the right order.
+6. HUD: store a layout in a preset, move an element, load the preset, then **Restore** the backup.
 
-## Release
+## Letting people try a build first
 
-1. Raise `<Version>` in the `.csproj`, then build.
-2. Commit, switch to the publishing account, and push:
-
-   ```powershell
-   gh auth switch --user severelymidusername
-   ```
-
-3. Create a release tagged for the new version:
-
-   ```powershell
-   gh release create vX.Y.Z KeySwap/bin/Release/KeySwap/latest.zip --title "KeySwap X.Y.Z" --notes "What changed"
-   ```
-
-4. In `pluginmaster.json`, set `AssemblyVersion` to the new version **and `DalamudApiLevel` to the new level**.
-   This file is written by hand; the build does not update it. Commit and push it after the release exists.
-5. Make the same two changes to KeySwap's entry in `..\plugins\pluginmaster.json`
-   ([severelymidusername/plugins](https://github.com/severelymidusername/plugins)), then commit and push there.
-   People who added that address get no update until you do.
-6. Switch `gh` back to your usual account.
-
-To let people try a build first, the manifest also supports `TestingAssemblyVersion`, `TestingDalamudApiLevel` and
-`DownloadLinkTesting` ([custom repositories](https://dalamud.dev/plugin-publishing/custom-repositories)). The testing
-link must then point at that release's own zip, not `releases/latest`.
+The manifest supports `TestingAssemblyVersion`, `TestingDalamudApiLevel` and `DownloadLinkTesting`
+([custom repositories](https://dalamud.dev/plugin-publishing/custom-repositories)). The testing link must point at
+that release's own zip, not `releases/latest`.

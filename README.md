@@ -174,4 +174,4 @@ Under `%APPDATA%\XIVLauncher\pluginConfigs\KeySwap\`:
 If something goes wrong beyond `/keyswap restore`, close the game and copy a `*.KEYBIND.DAT` backup over
 `KEYBIND.DAT` in the character's `FFXIV_CHR...` folder.
 
-After a game patch, saving to disk may stop working until the plugin is updated. See [RESEARCH.md](RESEARCH.md).
+After a game patch, saving to disk may stop working until the plugin is updated. See [how it works](docs/how-it-works.md) and [updating](docs/updating.md).

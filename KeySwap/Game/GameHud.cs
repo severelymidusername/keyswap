@@ -11,7 +11,7 @@ namespace KeySwap.Game;
 
 /// <summary>
 /// HUD layouts, through the structures FFXIVClientStructs maps. The active data set holds the four
-/// layouts one after another, 112 elements each; see RESEARCH.md.
+/// layouts one after another, 112 elements each; see docs/how-it-works.md.
 /// </summary>
 internal sealed unsafe class GameHud : IGameHud
 {
