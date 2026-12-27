@@ -32,7 +32,7 @@ The offset can move in a patch, so before every save KeySwap checks that the obj
 
 ## HUD layouts
 
-Mapped by FFXIVClientStructs. **Not yet tried in game.**
+Mapped by FFXIVClientStructs. Storing, loading and restoring layouts has been tested in game.
 
 - `AddonConfig.Instance()->ActiveDataSet->HudLayoutConfigEntries` has 448 entries: 4 layouts of 112 elements, 36
   bytes each. Layout `n` starts at entry `n * 112`. `CurrentHudLayout` is the one on screen.
