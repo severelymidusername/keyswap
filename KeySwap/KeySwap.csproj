@@ -1,13 +1,14 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.14.0.0</Version>
+    <Version>0.14.1.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Author>severelymidusername</Author>
     <RepoUrl>https://github.com/severelymidusername/keyswap</RepoUrl>
+    <!-- An installed copy takes its icon from the manifest in the zip, not from pluginmaster.json. -->
+    <IconUrl>https://raw.githubusercontent.com/severelymidusername/keyswap/main/KeySwap/images/icon.png</IconUrl>
     <Name>KeySwap</Name>
     <Punchline>Change keybinds on the fly!</Punchline>
-    <Changelog>New setting:
-- Disable the job change command cooldown (Settings tab, off by default). Without the 3-second wait, a command that changes your job can loop, so be careful.</Changelog>
+    <Changelog>- Fixed the plugin icon disappearing once installed</Changelog>
     <Description>Save and load keybind presets whenever, wherever! Also supports automation on job change.</Description>
     <Tags>keybinds;hotkeys;presets</Tags>
   </PropertyGroup>

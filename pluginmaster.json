@@ -4,7 +4,7 @@
     "Name": "KeySwap",
     "InternalName": "KeySwap",
     "AssemblyVersion": "0.14.0.0",
-    "Changelog": "New setting:\n- Disable the job change command cooldown (Settings tab, off by default). Without the 3-second wait, a command that changes your job can loop, so be careful.",
+    "Changelog": "- Fixed the plugin icon disappearing once installed",
     "Punchline": "Change keybinds on the fly!",
     "Description": "Save and load keybind presets whenever, wherever! Also supports automation on job change.",
     "ApplicableVersion": "any",
