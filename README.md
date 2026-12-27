@@ -1,6 +1,14 @@
-# KeySwap
+# KeySwap: keybind presets for FFXIV
 
-Saves your FFXIV keybinds as named presets and loads them without restarting the game.
+KeySwap is a Dalamud plugin for Final Fantasy XIV (XIVLauncher) that saves your keybinds (hotkeys) as named
+presets and loads them without restarting the game. It has an in-game window for all of this, opened with
+`/keyswap`:
+
+- **Keybind profiles or loadouts:** switch in the window or with `/keyswap <name>`.
+- **Per job:** load a preset automatically when you change job.
+- **HUD and movement:** a preset can also switch HUD layout and Standard or Legacy movement.
+
+It does not change which actions are on your hotbars.
 
 **KeySwap overwrites your keybind file (`KEYBIND.DAT`)**, unless you turn on **Never overwrite game files**. It
 backs up before every load, but use it at your own risk. It is a third-party plugin, and a game patch can stop it saving until it is updated.
