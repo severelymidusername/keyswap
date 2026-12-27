@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly JobAutomation automation;
     private ulong startPointCharacter;
     private long nextStartPointAttempt;
-    private readonly JobCommandRunner jobCommands = new(ChatCommands.Execute);
+    private readonly JobCommandRunner jobCommands;
 
     public Plugin()
     {
@@ -50,6 +50,7 @@ public sealed class Plugin : IDalamudPlugin
                                      hud: new GameHud(Player, Log),
                                      // The game's start time, so that reloading the plugin is not a new run.
                                      gameRun: Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks.ToString());
+        jobCommands = new JobCommandRunner(ChatCommands.Execute, noCooldown: () => config.DisableJobCommandCooldown);
         var widgets = new Widgets(PluginInterface.UiBuilder);
         data = new WindowData(service);
         header = new Header(PluginInterface.UiBuilder, widgets, data, service, Run);

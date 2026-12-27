@@ -339,6 +339,10 @@ try
               && runner.Run(new JobCommand { Enabled = true, Command = "/" + new string('a', 600) }) is { Ok: false }
               && ran.Count == 1,
               "chat text, several lines and over-long commands are refused");
+        var eager = new JobCommandRunner(ran.Add, () => now, () => true);
+        var hi = new JobCommand { Enabled = true, Command = "/echo hi" };
+        Check(eager.Run(hi) == null && eager.Run(hi) == null && ran.Count == 3,
+              "with the cooldown disabled, commands run back to back");
     }
 
     {

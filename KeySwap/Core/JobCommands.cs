@@ -23,11 +23,13 @@ public sealed class JobCommandRunner
 
     private readonly Action<string> execute;
     private readonly Func<DateTime> clock;
+    private readonly Func<bool> noCooldown;
     private DateTime? lastRun;
 
-    public JobCommandRunner(Action<string> execute, Func<DateTime>? clock = null)
+    public JobCommandRunner(Action<string> execute, Func<DateTime>? clock = null, Func<bool>? noCooldown = null)
     {
         this.execute = execute;
+        this.noCooldown = noCooldown ?? (() => false);
         this.clock = clock ?? (() => DateTime.UtcNow);
     }
 
@@ -51,7 +53,7 @@ public sealed class JobCommandRunner
             return new Outcome(false, $"The job's command was not run. {problem}");
 
         var now = clock();
-        if (now - lastRun < MinimumGap)
+        if (!noCooldown() && now - lastRun < MinimumGap)
             return new Outcome(false, "The job's command was not run: another one ran a moment ago.");
         lastRun = now;
 

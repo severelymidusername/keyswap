@@ -49,6 +49,19 @@ internal sealed class SettingsPage : IPage
             save();
         }
 
+        var noCooldown = config.DisableJobCommandCooldown;
+        if (Widgets.Checkbox("Disable the job change command cooldown", ref noCooldown))
+        {
+            config.DisableJobCommandCooldown = noCooldown;
+            save();
+        }
+
+        Widgets.Muted("By default, a job's command does not run within 3 seconds of the last one, to prevent an "
+                      + "accidental loop.");
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Caution);
+        ImGui.TextWrapped("Without the wait, a command that changes your job can loop without end. Be careful.");
+        ImGui.PopStyleColor();
+
         ImGui.Spacing();
         Widgets.Heading("Window and chat");
         var allowLoad = config.AlwaysAllowLoad;
