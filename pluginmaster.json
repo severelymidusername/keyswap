@@ -4,7 +4,7 @@
     "Name": "KeySwap",
     "InternalName": "KeySwap",
     "AssemblyVersion": "0.13.0.0",
-    "Changelog": "Safety update:\n- A restore point from game start on the Backups tab\n- Undo load and Restore list what will change first\n- Undo load only puts back the HUD layouts that load replaced\n- Unticked HUD layouts keep their copy; storing over one asks first\n- Removing a job preset asks first\n- Warns before a backup limit deletes backups; a restore never prunes the backup it uses\n- New option: keep Load clickable on the active preset",
+    "Changelog": "New setting:\n- Disable the job change command cooldown (Settings tab, off by default). Without the 3-second wait, a command that changes your job can loop, so be careful.",
     "Punchline": "Change keybinds on the fly!",
     "Description": "Save and load keybind presets whenever, wherever! Also supports automation on job change.",
     "ApplicableVersion": "any",
